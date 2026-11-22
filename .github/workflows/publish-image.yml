@@ -33,6 +33,7 @@ on:
       - start.py
       - config.toml
       - .env.example
+      - README.md
       - src/**
       - .github/workflows/publish-image.yml
   # Manual "Run workflow" button, for example to pick up a new base image.

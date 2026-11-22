@@ -4,6 +4,11 @@ One version covers the server, the Docker image, and the browser extension.
 
 ## Unreleased
 
+- The server code is one package, `podcast_downloader`, in
+  `src/podcast_downloader/`. Local commands change from `python -m src.cli` and
+  `uvicorn src.api:app` to `python -m podcast_downloader.cli` and
+  `uvicorn podcast_downloader.api:app`; run `uv sync` once after pulling. Data
+  folders and settings are unchanged.
 - The queue lists sources by channel, playlist, or video name, with a
   Channel / Playlist / Video tag, instead of raw URLs. Playlists and videos
   also say who made them ("by Some Channel"). Names are looked up once in the

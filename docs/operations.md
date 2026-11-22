@@ -17,7 +17,7 @@ uv run python -m pytest -q
 Start the API locally:
 
 ```bash
-uv run uvicorn src.api:app --host 127.0.0.1 --port 8000
+uv run uvicorn podcast_downloader.api:app --host 127.0.0.1 --port 8000
 ```
 
 Login is off until you set an account. To require one, copy `.env.example`
@@ -50,8 +50,8 @@ The published-image setup creates that network itself when it is missing.
 
 `.github/workflows/publish-image.yml` builds the image on GitHub and pushes it
 to `ghcr.io/gerardwu100/podcast-downloader`. It runs on pushes to `master` that
-touch the image's inputs (`src/`, the entry points, `config.toml`, the
-Dockerfile, the entrypoint, or the lock file), and from the Actions tab by
+touch the image's inputs (`src/`, the entry points, `config.toml`, `README.md`,
+the Dockerfile, the entrypoint, or the lock file), and from the Actions tab by
 hand. Each run pushes `latest` and a `sha-<commit>` tag for amd64 and arm64.
 
 `docker-compose.example.yml` runs that image. It matches `docker-compose.yml`
@@ -132,7 +132,8 @@ The web UI performs this conversion during upload.
 
 ## What goes into the image
 
-The Dockerfile copies only named runtime entry points plus `src/`. This is the
+The Dockerfile copies only named runtime entry points, `README.md` (package
+metadata), and `src/`. This is the
 primary boundary that prevents a forgotten local file from entering an image.
 `.dockerignore` also removes secrets, state, developer material, and generated
 output from the build context as defense in depth:
@@ -173,7 +174,7 @@ missing entry appears only on a machine that ran the generator before building.
 - The queue page shows when the last run finished, how long ago that was, and
   when the next one is due. The record lives in `run_state.json` beside the
   other state files.
-- Scheduler subprocesses run `python -m src.cli` from the project root, so Docker behavior does not depend on where the scheduler thread started.
+- Scheduler subprocesses run `python -m podcast_downloader.cli` from the project root, so Docker behavior does not depend on where the scheduler thread started.
 - `yt-dlp` is not pinned in `uv.lock`. Docker installs the latest nightly release with `yt-dlp[default,curl-cffi]` during `docker build` and upgrades it at each container start when `YT_DLP_AUTO_UPDATE=true`. Locally, run `uv pip install --prerelease allow "yt-dlp[default,curl-cffi]"` after `uv sync`.
 - The Docker image includes Deno, a supported JavaScript runtime for current `yt-dlp` YouTube extraction.
 - Rumble downloads pass `--impersonate chrome`; `curl-cffi` supplies the browser-like network transport Rumble’s Cloudflare checks require.

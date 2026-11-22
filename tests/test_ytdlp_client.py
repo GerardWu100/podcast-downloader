@@ -6,7 +6,10 @@ import logging
 import subprocess
 from pathlib import Path
 
-from src.downloads.ytdlp_client import ACTIVITY_REASON_MAX_CHARS, YtDlpClient
+from podcast_downloader.downloads.ytdlp_client import (
+    ACTIVITY_REASON_MAX_CHARS,
+    YtDlpClient,
+)
 
 
 def test_youtube_download_retries_with_cookies_and_reports_changed_audio(

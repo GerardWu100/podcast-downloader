@@ -11,18 +11,18 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.media import youtube
-from src.media.urls import is_rumble_url
-from src.media.youtube import (
+from podcast_downloader.media import youtube
+from podcast_downloader.media.urls import is_rumble_url
+from podcast_downloader.media.youtube import (
     expand_channel_or_playlist,
     get_youtube_playlist_folder_name,
     is_youtube_short_url,
     is_youtube_url,
     normalize_youtube_url,
 )
-from src.state.archive_store import ArchiveStore
-from src.state.bypass_store import BypassStore
-from src.state.queue_store import QueueStore
+from podcast_downloader.state.archive_store import ArchiveStore
+from podcast_downloader.state.bypass_store import BypassStore
+from podcast_downloader.state.queue_store import QueueStore
 
 
 def _lock_then_rewrite_queue(

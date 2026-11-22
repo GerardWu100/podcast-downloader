@@ -9,7 +9,7 @@ page can show. The run results themselves are invented.
 Usage::
 
     uv run python scripts/seed_demo_data.py <empty data folder>
-    PODCAST_DATA_DIR=<that folder> uv run uvicorn src.api:app --port 8765
+    PODCAST_DATA_DIR=<that folder> uv run uvicorn podcast_downloader.api:app --port 8765
 
 Every source already has a name in ``source_names.json``, so the server makes
 no ``yt-dlp`` lookups while it runs.

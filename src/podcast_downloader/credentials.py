@@ -8,7 +8,7 @@ passwords into ``.env`` in the data directory. The first account uses
 give separate people separate passwords, not to grant different rights.
 
 On every startup :func:`sync_ui_credentials` reads that file, hashes each
-password with PBKDF2 (see ``src/passwords.py``), verifies the stored hashes
+password with PBKDF2 (see ``src/podcast_downloader/passwords.py``), verifies the stored hashes
 against the plain passwords (a self-test), and writes the result to
 ``.ui_credentials.json``. The operator never runs a hashing command.
 
@@ -63,7 +63,7 @@ class StoredAccount(NamedTuple):
         Account name typed into the login form.
     password_hash:
         PBKDF2 hash of that account's password, in the format written by
-        :func:`src.passwords.hash_password`.
+        :func:`podcast_downloader.passwords.hash_password`.
     """
 
     username: str

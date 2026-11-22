@@ -20,3 +20,10 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+# The code is one package, src/podcast_downloader/. `uv sync` installs it in
+# editable mode, so main.py, start.py, tests and scripts import it from the
+# working tree. uv_build finds the package from the project name.
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"

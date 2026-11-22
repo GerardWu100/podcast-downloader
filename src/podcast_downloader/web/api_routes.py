@@ -239,7 +239,7 @@ def health(request: Request) -> JSONResponse:
 
     The status code carries the answer, so a monitor needs no JSON parsing:
     200 while runs are happening on schedule, 503 once the run that was due is
-    late by more than the allowance in ``src/schedule.py``. ``/api/ping`` cannot
+    late by more than the allowance in ``src/podcast_downloader/schedule.py``. ``/api/ping`` cannot
     replace this: it stays cheerful while the web server answers and the
     scheduler behind it is dead.
 

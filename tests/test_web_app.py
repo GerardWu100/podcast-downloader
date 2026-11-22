@@ -9,19 +9,23 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
-from src.notifications.apprise_client import AppriseSettings
-from src.state.activity_store import ActivityLogStore
-from src.state.archive_store import ArchiveStore
-from src.state.auth_store import AuthStore
-from src.state.bypass_store import BypassStore
-from src.state.notification_store import (
+from podcast_downloader.notifications.apprise_client import AppriseSettings
+from podcast_downloader.state.activity_store import ActivityLogStore
+from podcast_downloader.state.archive_store import ArchiveStore
+from podcast_downloader.state.auth_store import AuthStore
+from podcast_downloader.state.bypass_store import BypassStore
+from podcast_downloader.state.notification_store import (
     NotificationStore,
     notification_settings_file_for,
 )
-from src.state.queue_store import QueueStore
-from src.state.run_state_store import RunKind, RunStateStore, run_state_file_for
-from src.web import routes
-from src.web.app import post_body_size_refusal, create_app
+from podcast_downloader.state.queue_store import QueueStore
+from podcast_downloader.state.run_state_store import (
+    RunKind,
+    RunStateStore,
+    run_state_file_for,
+)
+from podcast_downloader.web import routes
+from podcast_downloader.web.app import post_body_size_refusal, create_app
 
 
 class _RecordingDownloadTrigger:
@@ -136,7 +140,7 @@ def test_form_body_limit_rejects_oversized_uploads_before_login() -> None:
 
 
 def test_create_app_uses_injected_temporary_collaborators(tmp_path: Path) -> None:
-    """Factory tests should not patch production paths or ``src.api`` globals."""
+    """Factory tests should not patch production paths or ``podcast_downloader.api`` globals."""
     config = replace(
         routes.CONFIG,
         urls_file=tmp_path / "urls.txt",
@@ -555,7 +559,7 @@ def _post_chunked_body(
 
 def test_undeclared_oversized_body_is_refused_while_streaming(tmp_path: Path) -> None:
     """A chunked body with no Content-Length must stop at the route's limit."""
-    from src.web.app import MAX_FORM_REQUEST_BODY_BYTES
+    from podcast_downloader.web.app import MAX_FORM_REQUEST_BODY_BYTES
 
     app = create_app(
         auth_store=AuthStore(

@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from src.cookie_file import CookieFileStatus, describe_cookie_file
-from src.log_timezone import LOG_TIME_ZONE
-from src.web import routes
+from podcast_downloader.cookie_file import CookieFileStatus, describe_cookie_file
+from podcast_downloader.log_timezone import LOG_TIME_ZONE
+from podcast_downloader.web import routes
 
 NOW = datetime.now(LOG_TIME_ZONE)
 # The settings page reads this from config.toml; the tests pin it so the

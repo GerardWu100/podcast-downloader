@@ -8,13 +8,13 @@ import logging
 import urllib.error
 from pathlib import Path
 
-from src.notifications.apprise_client import (
+from podcast_downloader.notifications.apprise_client import (
     AppriseNotifier,
     AppriseSettings,
     summarize_error_body,
     validate_server_url,
 )
-from src.state.notification_store import (
+from podcast_downloader.state.notification_store import (
     NotificationStore,
     notification_settings_file_for,
 )

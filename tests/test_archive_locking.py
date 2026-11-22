@@ -9,7 +9,7 @@ import threading
 import time
 from pathlib import Path
 
-from src.state.archive_store import ArchiveStore
+from podcast_downloader.state.archive_store import ArchiveStore
 
 
 def _lock_then_rewrite_archive(

@@ -6,7 +6,7 @@ import json
 import time
 from pathlib import Path
 
-from src.state.auth_store import AuthStore
+from podcast_downloader.state.auth_store import AuthStore
 
 
 def test_auth_store_filters_expired_and_malformed_sessions(tmp_path: Path) -> None:

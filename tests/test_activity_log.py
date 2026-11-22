@@ -11,9 +11,9 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import src.state.activity_store as activity_store_module
-from src.downloads.service import PodcastDownloadService
-from src.state.activity_store import (
+import podcast_downloader.state.activity_store as activity_store_module
+from podcast_downloader.downloads.service import PodcastDownloadService
+from podcast_downloader.state.activity_store import (
     NO_DOWNLOAD_LOG_MESSAGE,
     TAIL_READ_BYTES,
     ActivityLogStore,

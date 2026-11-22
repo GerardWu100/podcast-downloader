@@ -6,11 +6,11 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-import src.config as config_module
+import podcast_downloader.config as config_module
 import start
-from src.log_timezone import LOG_TIME_ZONE
-from src.state.run_state_store import RunKind, RunState
-from src.trigger import (
+from podcast_downloader.log_timezone import LOG_TIME_ZONE
+from podcast_downloader.state.run_state_store import RunKind, RunState
+from podcast_downloader.trigger import (
     pop_full_queue_run_request,
     pop_single_url_download_requests,
     pop_source_download_requests,
@@ -37,7 +37,7 @@ def test_run_immediate_downloads_processes_single_url_requests(monkeypatch) -> N
             [
                 "/python",
                 "-m",
-                "src.cli",
+                "podcast_downloader.cli",
                 "--download-single-url",
                 "https://www.youtube.com/watch?v=abc123",
             ],
@@ -67,7 +67,7 @@ def test_run_immediate_downloads_processes_full_playlist_requests(monkeypatch) -
             [
                 "/python",
                 "-m",
-                "src.cli",
+                "podcast_downloader.cli",
                 "--download-full-playlist",
                 playlist_url,
             ],
@@ -93,7 +93,13 @@ def test_run_immediate_downloads_processes_targeted_source_requests(
 
     assert calls == [
         (
-            ["/python", "-m", "src.cli", "--download-source-now", source_url],
+            [
+                "/python",
+                "-m",
+                "podcast_downloader.cli",
+                "--download-source-now",
+                source_url,
+            ],
             str(start.PROJECT_ROOT),
         )
     ]
@@ -138,7 +144,9 @@ def test_run_immediate_downloads_runs_whole_queue_when_button_pressed(
 
     start._run_immediate_downloads([], [], [], True)
 
-    assert calls == [(["/python", "-m", "src.cli"], str(start.PROJECT_ROOT))]
+    assert calls == [
+        (["/python", "-m", "podcast_downloader.cli"], str(start.PROJECT_ROOT))
+    ]
     assert recorded_kinds == [RunKind.MANUAL]
 
 

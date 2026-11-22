@@ -5,8 +5,12 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 import pytest
-from src.human_time import format_clock_time, format_time_ago, format_time_until
-from src.log_timezone import LOG_TIME_ZONE
+from podcast_downloader.human_time import (
+    format_clock_time,
+    format_time_ago,
+    format_time_until,
+)
+from podcast_downloader.log_timezone import LOG_TIME_ZONE
 
 
 def _toronto(year: int, month: int, day: int, hour: int, minute: int = 0) -> datetime:

@@ -10,10 +10,10 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from src.state.activity_store import ActivityLogStore
-from src.state.archive_store import ArchiveStore
-from src.state.bypass_store import BypassStore
-from src.state.queue_store import QueueStore
+from podcast_downloader.state.activity_store import ActivityLogStore
+from podcast_downloader.state.archive_store import ArchiveStore
+from podcast_downloader.state.bypass_store import BypassStore
+from podcast_downloader.state.queue_store import QueueStore
 
 _LOGGER = logging.getLogger("test")
 

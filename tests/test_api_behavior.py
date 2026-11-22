@@ -7,14 +7,14 @@ import time
 from dataclasses import replace
 
 import pytest
-import src.config as config_module
-from src.credentials import CREDENTIALS_FILENAME
-from src.passwords import hash_password
-from src.trigger import (
+import podcast_downloader.config as config_module
+from podcast_downloader.credentials import CREDENTIALS_FILENAME
+from podcast_downloader.passwords import hash_password
+from podcast_downloader.trigger import (
     pop_full_playlist_download_requests,
     pop_single_url_download_requests,
 )
-from src.web import routes as api_module
+from podcast_downloader.web import routes as api_module
 
 
 class _FakeClient:
@@ -219,7 +219,7 @@ def test_ui_shows_reliable_status_summary(monkeypatch, tmp_path) -> None:
 
 def test_load_session_state_round_trip_and_filtering(monkeypatch, tmp_path) -> None:
     """Persisted sessions should round-trip cleanly and skip invalid or expired entries."""
-    from src.web import routes as api
+    from podcast_downloader.web import routes as api
 
     monkeypatch.setattr(api, "SESSION_STATE_FILE", tmp_path / ".ui_sessions.json")
     now = 10_000.0
@@ -242,7 +242,7 @@ def test_secure_cookie_respects_cf_visitor(monkeypatch) -> None:
     """Cloudflare's CF-Visitor hint should also mark the session cookie Secure."""
     from types import SimpleNamespace
 
-    from src.web import routes as api
+    from podcast_downloader.web import routes as api
 
     monkeypatch.setattr(api, "CONFIG", SimpleNamespace(trust_x_forwarded_for=True))
 
@@ -330,7 +330,7 @@ def test_login_page_shows_invalid_credentials_message(monkeypatch, tmp_path) -> 
 
 def test_logs_endpoint_reads_concise_activity_log(monkeypatch, tmp_path) -> None:
     """The browser log endpoint should show activity.log, not the full download log."""
-    from src.web import routes as api
+    from podcast_downloader.web import routes as api
 
     session_id = "test-activity-log-session"
     log_file = tmp_path / "download.log"
@@ -356,7 +356,7 @@ def test_logs_endpoint_reads_concise_activity_log(monkeypatch, tmp_path) -> None
 
 def test_logs_endpoint_can_read_full_download_log(monkeypatch, tmp_path) -> None:
     """The browser log endpoint should optionally tail the full download log."""
-    from src.web import routes as api
+    from podcast_downloader.web import routes as api
 
     session_id = "test-download-log-session"
     log_file = tmp_path / "download.log"
@@ -384,7 +384,7 @@ def test_logs_endpoint_falls_back_to_activity_for_unknown_source(
     monkeypatch, tmp_path
 ) -> None:
     """Unknown log source values should keep serving the activity feed."""
-    from src.web import routes as api
+    from podcast_downloader.web import routes as api
 
     session_id = "test-unknown-log-source-session"
     log_file = tmp_path / "download.log"
@@ -1433,7 +1433,7 @@ def test_logs_endpoint_returns_401_for_expired_session() -> None:
     redirects transparently, so a redirect to ``/login`` would arrive as a
     successful HTML response and be rendered as log lines inside the log box.
     """
-    from src.web import routes as api
+    from podcast_downloader.web import routes as api
 
     request = _FakeRequest(cookies={api.SESSION_COOKIE: "not-a-real-session"})
 
@@ -1474,7 +1474,7 @@ def test_settings_page_reports_the_cookie_file_in_use(monkeypatch, tmp_path) -> 
     """Cookies expire quietly, so the page states what it has and until when."""
     from datetime import datetime, timedelta
 
-    from src.log_timezone import LOG_TIME_ZONE
+    from podcast_downloader.log_timezone import LOG_TIME_ZONE
 
     cookie_file = tmp_path / "cookies.txt"
     expiry = int((datetime.now(LOG_TIME_ZONE) + timedelta(days=60)).timestamp())
@@ -1561,7 +1561,7 @@ def test_queue_page_offers_the_activity_log_controls(monkeypatch, tmp_path) -> N
 
 def test_last_download_label_reads_the_newest_download_event(tmp_path) -> None:
     """The status row names the newest finished download, not the newest event."""
-    from src.state.activity_store import ActivityLogStore
+    from podcast_downloader.state.activity_store import ActivityLogStore
 
     activity_log = tmp_path / "activity.log"
     activity_log.write_text(
@@ -1578,7 +1578,7 @@ def test_last_download_label_reads_the_newest_download_event(tmp_path) -> None:
 
 def test_last_download_label_shortens_a_very_long_name(tmp_path) -> None:
     """A long episode name is cut to one line and marked with an ellipsis."""
-    from src.state.activity_store import ActivityLogStore
+    from podcast_downloader.state.activity_store import ActivityLogStore
 
     long_name = "creator - " + "a" * 200
     activity_log = tmp_path / "activity.log"
@@ -1596,7 +1596,7 @@ def test_last_download_label_shortens_a_very_long_name(tmp_path) -> None:
 
 def test_last_download_label_without_any_download(tmp_path) -> None:
     """Failures only, or no log at all, must not show a misleading name."""
-    from src.state.activity_store import ActivityLogStore
+    from podcast_downloader.state.activity_store import ActivityLogStore
 
     missing_log = tmp_path / "activity.log"
     assert api_module._last_download_label(ActivityLogStore(missing_log)) == "None yet"

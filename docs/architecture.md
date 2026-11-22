@@ -9,47 +9,47 @@ sidebar_position: 2
 
 ```mermaid
 flowchart LR
-    API["src/api.py"] --> Web["src/web/"]
+    API["src/podcast_downloader/api.py"] --> Web["src/podcast_downloader/web/"]
     Extension["extension/ (Chrome and Firefox)"] -->|"name and password"| Web
-    CLI["src/cli.py"] --> Downloads["src/downloads/"]
-    CLI --> Media["src/media/"]
+    CLI["src/podcast_downloader/cli.py"] --> Downloads["src/podcast_downloader/downloads/"]
+    CLI --> Media["src/podcast_downloader/media/"]
     Web --> Media
-    Web --> State["src/state/"]
-    Web --> Schedule["src/schedule.py"]
-    Downloads --> Report["src/run_report.py"]
+    Web --> State["src/podcast_downloader/state/"]
+    Web --> Schedule["src/podcast_downloader/schedule.py"]
+    Downloads --> Report["src/podcast_downloader/run_report.py"]
     Start --> Report
     Start["start.py"] --> Schedule
     Start --> State
     Downloads --> Media
     Downloads --> State
-    Downloads --> Notify["src/notifications/"]
+    Downloads --> Notify["src/podcast_downloader/notifications/"]
     Web --> Notify
 ```
 
 Each area has one job:
 
-- `src/media/` interprets URLs without changing saved state.
-- `src/state/` owns file formats and locks.
-- `src/downloads/` turns URLs into MP3 files and runs `yt-dlp`.
-- `src/notifications/` sends failures to Apprise.
-- `src/web/` builds the app and owns security, routes, and HTML.
-- `src/schedule.py` turns the two schedule settings into run times. `start.py`
+- `src/podcast_downloader/media/` interprets URLs without changing saved state.
+- `src/podcast_downloader/state/` owns file formats and locks.
+- `src/podcast_downloader/downloads/` turns URLs into MP3 files and runs `yt-dlp`.
+- `src/podcast_downloader/notifications/` sends failures to Apprise.
+- `src/podcast_downloader/web/` builds the app and owns security, routes, and HTML.
+- `src/podcast_downloader/schedule.py` turns the two schedule settings into run times. `start.py`
   sleeps on them and the queue page displays them, so both agree on when the
   next run is.
-- `src/run_report.py` decides whether a finished run is worth a notification.
+- `src/podcast_downloader/run_report.py` decides whether a finished run is worth a notification.
   It is pure: the service collects the facts, the notifier sends whatever comes
   back, and an ordinary run produces nothing to send.
-- `src/api.py` exports the production app created by `create_app()`.
+- `src/podcast_downloader/api.py` exports the production app created by `create_app()`.
 
 The web app has two clients, both using the same `.env` accounts. A browser
 submits a form with a session cookie and form token. The browser extension and
 other programs call `/api` with the username and password in an
 `Authorization` header. They cannot use the browser cookie: it is `HttpOnly`
 and `SameSite=lax`, so scripts cannot read it and the browser does not send it
-with a cross-site `POST`. `src/web/account_auth.py` owns the account check and
+with a cross-site `POST`. `src/podcast_downloader/web/account_auth.py` owns the account check and
 failed-login ban, so both clients follow the same rules.
 
-Both clients add URLs through `src/web/queue_actions.py`. Validation,
+Both clients add URLs through `src/podcast_downloader/web/queue_actions.py`. Validation,
 normalization, duplicate handling, and immediate downloads therefore behave the
 same way from the form and the API.
 
@@ -146,7 +146,7 @@ The file uses Netscape/Mozilla text format. Its first line must be
 should use LF line endings. The web UI validates the header, converts line
 endings to LF, and replaces the file with owner-only permissions.
 
-`src/cookie_file.py` reads the same file for display only. Each line's fifth
+`src/podcast_downloader/cookie_file.py` reads the same file for display only. Each line's fifth
 field is a Unix expiry timestamp, so the settings page can report the earliest
 expiry among the YouTube sign-in cookies. A zero there is a session cookie and
 has no date to report. That expiry is an upper bound on how long the file
@@ -207,7 +207,7 @@ they share the `singles` scratch folder.
 
 - `start.py` keeps FastAPI in the main process.
 - A background thread runs the scheduler.
-- The scheduler launches `python -m src.cli` for the full queue at a fixed time
+- The scheduler launches `python -m podcast_downloader.cli` for the full queue at a fixed time
   of day: `scheduled_run_hour` on every `scheduled_run_interval_days`-th
   calendar day, 06:00 every other day by default. The time comes from the
   calendar, so a restart cannot move it.

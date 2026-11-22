@@ -18,7 +18,7 @@ cd podcast-downloader
 uv sync --dev
 uv pip install --prerelease allow "yt-dlp[default,curl-cffi]"
 cp .env.example .env    # optional: set UI_USERNAME and UI_PASSWORD for a login
-uv run uvicorn src.api:app --host 127.0.0.1 --port 8000
+uv run uvicorn podcast_downloader.api:app --host 127.0.0.1 --port 8000
 ```
 
 `yt-dlp` is not in `uv.lock`. It is installed separately because YouTube fixes
@@ -77,7 +77,7 @@ real queue:
 
 ```bash
 uv run python scripts/seed_demo_data.py /tmp/podcast-demo
-PODCAST_DATA_DIR=/tmp/podcast-demo uv run uvicorn src.api:app --port 8765
+PODCAST_DATA_DIR=/tmp/podcast-demo uv run uvicorn podcast_downloader.api:app --port 8765
 ```
 
 Then capture `http://127.0.0.1:8765/` in dark mode, 860 px wide at twice the
@@ -86,14 +86,18 @@ makes the text large where GitHub shrinks the image to the README's width.
 
 ## Project layout
 
+All server code is one package, `podcast_downloader`, in `src/podcast_downloader/`.
+`uv sync` installs it in editable mode, so code changes take effect without a
+reinstall.
+
 | Path | Holds |
 |---|---|
 | `main.py`, `start.py` | Command-line entry point; container supervisor (web server plus scheduler) |
-| `src/downloads/` | Download orchestration, `yt-dlp`, MP3 tags |
-| `src/media/` | URL validation and YouTube rules |
-| `src/state/` | Queue, archive, activity, login, and last-run files, each behind a lock |
-| `src/web/` | Web pages, JSON API, login, and browser security |
-| `src/notifications/` | Apprise alerts |
+| `src/podcast_downloader/downloads/` | Download orchestration, `yt-dlp`, MP3 tags |
+| `src/podcast_downloader/media/` | URL validation and YouTube rules |
+| `src/podcast_downloader/state/` | Queue, archive, activity, login, and last-run files, each behind a lock |
+| `src/podcast_downloader/web/` | Web pages, JSON API, login, and browser security |
+| `src/podcast_downloader/notifications/` | Apprise alerts |
 | `config.toml` | Shipped settings; the container copies it on first start |
 | `extension/src/` | Browser extension source; `extension/chrome/` and `extension/firefox/` are the ready-to-load builds made from it. Not part of the server image |
 | `docs/` | This documentation; the source of the GitHub wiki |

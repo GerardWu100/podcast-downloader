@@ -99,7 +99,7 @@ CSRF_TOKENS: dict[str, dict[str, float | str]] = {}  # login-form id -> token me
 _SESSION_STATE_LOCK = threading.Lock()
 _CSRF_STATE_LOCK = threading.RLock()
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
 # In Docker, PODCAST_DATA_DIR=/data (set in docker-compose.yml). Locally, falls back to PROJECT_ROOT.
 DATA_DIR = Path(os.environ.get("PODCAST_DATA_DIR", str(PROJECT_ROOT)))
 try:

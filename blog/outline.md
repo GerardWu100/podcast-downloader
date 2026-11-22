@@ -3,7 +3,7 @@
 ## Project scan summary
 
 - Project archetype candidate: `data-pipeline`, with an operations and reliability emphasis.
-- Supporting evidence from files: `src/downloads/service.py` expands the queue, runs downloads, checks changed files, writes tags, publishes files, and cleans up old files; `src/state/` owns locked file-based state; `src/api.py` adds a small signed-in admin screen; `tests/` contains offline behavior tests for those boundaries.
+- Supporting evidence from files: `src/podcast_downloader/downloads/service.py` expands the queue, runs downloads, checks changed files, writes tags, publishes files, and cleans up old files; `src/podcast_downloader/state/` owns locked file-based state; `src/podcast_downloader/api.py` adds a small signed-in admin screen; `tests/` contains offline behavior tests for those boundaries.
 
 ## Blueprint selection
 
@@ -39,10 +39,10 @@
 
 ## Planned code excerpts
 
-1. File: `src/downloads/service.py`
+1. File: `src/podcast_downloader/downloads/service.py`
    - Function/block: `_detect_changed_audio_files()`.
    - Why include this excerpt: it is the smallest implementation of the project’s most important success rule.
-2. File: `src/downloads/service.py`
+2. File: `src/podcast_downloader/downloads/service.py`
    - Function/block: the archive-backed branch of `_download_video()`.
    - Why include this excerpt: it shows that duplicate detection and the success append happen inside one transaction.
 

@@ -3,7 +3,7 @@
 
 import sys
 
-from src.cli import main
+from podcast_downloader.cli import main
 
 if __name__ == "__main__":
     sys.exit(main())

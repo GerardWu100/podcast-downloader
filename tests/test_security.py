@@ -4,7 +4,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from src.media import youtube
+from podcast_downloader.media import youtube
 
 
 def test_expand_command_uses_separator(monkeypatch) -> None:
@@ -112,9 +112,9 @@ def test_login_action_accepts_valid_credentials_and_rejects_invalid_password(
     """Login should authenticate by behavior without relying on implementation text."""
     import json
 
-    from src.credentials import CREDENTIALS_FILENAME
-    from src.passwords import hash_password
-    from src.web import routes as api
+    from podcast_downloader.credentials import CREDENTIALS_FILENAME
+    from podcast_downloader.passwords import hash_password
+    from podcast_downloader.web import routes as api
 
     credentials_file = tmp_path / CREDENTIALS_FILENAME
     credentials_file.write_text(
@@ -195,7 +195,7 @@ def test_login_action_accepts_valid_credentials_and_rejects_invalid_password(
 
 def test_failed_login_records_do_not_accumulate_forever() -> None:
     """Old failure rows must be dropped so the login-state file stays bounded."""
-    from src.web import account_auth as api
+    from podcast_downloader.web import account_auth as api
 
     now = time.time()
     state = {
@@ -230,9 +230,9 @@ def test_login_action_accepts_any_configured_account(
     """A second .env account should sign in, and only with its own password."""
     import json
 
-    from src.credentials import CREDENTIALS_FILENAME
-    from src.passwords import hash_password
-    from src.web import routes as api
+    from podcast_downloader.credentials import CREDENTIALS_FILENAME
+    from podcast_downloader.passwords import hash_password
+    from podcast_downloader.web import routes as api
 
     credentials_file = tmp_path / CREDENTIALS_FILENAME
     credentials_file.write_text(
@@ -301,7 +301,7 @@ def test_login_action_accepts_any_configured_account(
 
 def test_login_action_rejects_invalid_csrf_token(tmp_path: Path, monkeypatch) -> None:
     """Login should reject a mismatched CSRF token before checking credentials."""
-    from src.web import routes as api
+    from podcast_downloader.web import routes as api
 
     class FakeURL:
         """Minimal request URL used by cookie security detection."""
@@ -350,7 +350,7 @@ def test_login_action_rejects_invalid_csrf_token(tmp_path: Path, monkeypatch) ->
 
 def test_timing_safe_password_comparison() -> None:
     """Password hash verification should reject near misses and accept exact matches."""
-    from src.passwords import hash_password, verify_password
+    from podcast_downloader.passwords import hash_password, verify_password
 
     stored_hash = hash_password("correct-password")
 
@@ -360,7 +360,11 @@ def test_timing_safe_password_comparison() -> None:
 
 def test_session_expiry() -> None:
     """Sessions older than SESSION_MAX_AGE_SECONDS must be rejected."""
-    from src.web.routes import SESSION_MAX_AGE_SECONDS, SESSIONS, _require_login
+    from podcast_downloader.web.routes import (
+        SESSION_MAX_AGE_SECONDS,
+        SESSIONS,
+        _require_login,
+    )
 
     # Create an expired session
     expired_session_id = "test-expired-session"
@@ -384,7 +388,7 @@ def test_session_expiry() -> None:
 
 def test_valid_session_not_expired() -> None:
     """A fresh session should not be rejected."""
-    from src.web.routes import SESSIONS, _require_login
+    from podcast_downloader.web.routes import SESSIONS, _require_login
 
     valid_session_id = "test-valid-session"
     SESSIONS[valid_session_id] = {
@@ -407,7 +411,7 @@ def test_valid_session_not_expired() -> None:
 
 def test_session_state_persists_across_restart(monkeypatch, tmp_path) -> None:
     """Remembered sessions should survive a process restart via disk state."""
-    from src.web import routes as api
+    from podcast_downloader.web import routes as api
 
     monkeypatch.setattr(api, "SESSION_STATE_FILE", tmp_path / ".ui_sessions.json")
     api.SESSIONS.clear()
@@ -439,7 +443,7 @@ def test_session_state_persists_across_restart(monkeypatch, tmp_path) -> None:
 
 def test_session_is_not_bound_to_ip() -> None:
     """A remembered session should not depend on the login IP address."""
-    from src.web.routes import SESSIONS, _require_login
+    from podcast_downloader.web.routes import SESSIONS, _require_login
 
     session_id = "test-no-ip-binding"
     SESSIONS[session_id] = {
@@ -467,7 +471,7 @@ def test_secure_cookie_respects_forwarded_proto(monkeypatch) -> None:
     """Cloudflare-proxied HTTPS should still mark the session cookie Secure."""
     from types import SimpleNamespace
 
-    from src.web import routes as api
+    from podcast_downloader.web import routes as api
 
     monkeypatch.setattr(api, "CONFIG", SimpleNamespace(trust_x_forwarded_for=True))
 

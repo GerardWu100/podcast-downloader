@@ -12,12 +12,16 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import src.downloads.audio_metadata as audio_metadata_module
-import src.downloads.service as downloads_service_module
-from src.downloads.audio_metadata import AudioMetadataWriter
-from src.downloads.service import PodcastDownloadService
-from src.downloads.ytdlp_client import AudioSnapshot, YtDlpAttempt, YtDlpResult
-from src.state.bypass_store import BypassStore
+import podcast_downloader.downloads.audio_metadata as audio_metadata_module
+import podcast_downloader.downloads.service as downloads_service_module
+from podcast_downloader.downloads.audio_metadata import AudioMetadataWriter
+from podcast_downloader.downloads.service import PodcastDownloadService
+from podcast_downloader.downloads.ytdlp_client import (
+    AudioSnapshot,
+    YtDlpAttempt,
+    YtDlpResult,
+)
+from podcast_downloader.state.bypass_store import BypassStore
 
 
 def write_fake_ffmpeg_output(command: list[str], audio_text: str) -> None:
@@ -2431,7 +2435,7 @@ class RecordingNotifier:
         self.sent: list[tuple[str, str]] = []
 
     def notify_download_failure(self, video_url: str, reason: str):
-        from src.notifications.apprise_client import AppriseSendResult
+        from podcast_downloader.notifications.apprise_client import AppriseSendResult
 
         self.sent.append((video_url, reason))
         if self.fails:
@@ -2466,7 +2470,7 @@ def _failing_downloader(tmp_path, monkeypatch, notifier):
 
 def test_failure_pushes_a_notification_with_the_cause(tmp_path, monkeypatch) -> None:
     """A configured notifier should receive the URL and the reason."""
-    from src.notifications.apprise_client import AppriseSettings
+    from podcast_downloader.notifications.apprise_client import AppriseSettings
 
     notifier = RecordingNotifier(
         AppriseSettings(enabled=True, server_url="http://apprise.test/notify/key")
@@ -2486,7 +2490,7 @@ def test_unreleased_youtube_premiere_stays_queued_without_failure_report(
     monkeypatch,
 ) -> None:
     """A future release is normal queue state, not an operator-facing failure."""
-    from src.notifications.apprise_client import AppriseSettings
+    from podcast_downloader.notifications.apprise_client import AppriseSettings
 
     video_url = "https://www.youtube.com/watch?v=abc123"
     urls_file = tmp_path / "urls.txt"
@@ -2527,7 +2531,7 @@ def test_unreleased_youtube_premiere_stays_queued_without_failure_report(
 
 def test_unconfigured_notifier_is_never_called(tmp_path, monkeypatch) -> None:
     """Settings that are enabled but have no endpoint must not be used."""
-    from src.notifications.apprise_client import AppriseSettings
+    from podcast_downloader.notifications.apprise_client import AppriseSettings
 
     notifier = RecordingNotifier(AppriseSettings(enabled=True, server_url=""))
     downloader, video_url = _failing_downloader(tmp_path, monkeypatch, notifier)
@@ -2542,7 +2546,7 @@ def test_notification_delivery_failure_does_not_break_the_run(
     monkeypatch,
 ) -> None:
     """An unreachable Apprise instance must only add a log line."""
-    from src.notifications.apprise_client import AppriseSettings
+    from podcast_downloader.notifications.apprise_client import AppriseSettings
 
     notifier = RecordingNotifier(
         AppriseSettings(enabled=True, server_url="http://apprise.test/notify/key"),

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import subprocess
 
-import src.downloads.service as downloads_service_module
-from src.downloads.service import DownloadTarget, PodcastDownloadService
+import podcast_downloader.downloads.service as downloads_service_module
+from podcast_downloader.downloads.service import DownloadTarget, PodcastDownloadService
 
 VIDEO_URL = "https://www.youtube.com/watch?v=dead123"
 DEAD_VIDEO_ERROR = "ERROR: [youtube] dead123: Video unavailable"

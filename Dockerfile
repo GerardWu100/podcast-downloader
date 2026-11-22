@@ -15,9 +15,10 @@ WORKDIR /app
 # Put .venv/bin on PATH so subprocess calls to yt-dlp and python work without full paths
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Install Python deps (cached layer unless pyproject.toml/uv.lock change)
+# Install Python deps (cached layer unless pyproject.toml/uv.lock change). The
+# project itself is installed after its code is copied, below.
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev \
+RUN uv sync --frozen --no-dev --no-install-project \
     && uv pip install --prerelease allow "yt-dlp[default,curl-cffi]"
 
 # Unbuffered output so all logs appear immediately in docker logs
@@ -31,8 +32,13 @@ ENV PODCAST_DATA_DIR=/data \
 
 # Copy only the runtime application. Explicit sources keep ignored files and
 # local secrets out even if `.dockerignore` is changed incorrectly later.
-COPY main.py start.py config.toml .env.example ./
+COPY main.py start.py config.toml .env.example README.md ./
 COPY src ./src
+
+# Install the podcast_downloader package from src/ in editable mode, so the code
+# stays at /app/src next to pyproject.toml. --inexact keeps the yt-dlp
+# installed above, which is not in uv.lock. README.md is package metadata.
+RUN uv sync --frozen --no-dev --inexact
 
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh

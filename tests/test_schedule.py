@@ -5,15 +5,15 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from src.human_time import format_clock_time, format_time_until
-from src.log_timezone import LOG_TIME_ZONE
-from src.schedule import (
+from podcast_downloader.human_time import format_clock_time, format_time_until
+from podcast_downloader.log_timezone import LOG_TIME_ZONE
+from podcast_downloader.schedule import (
     is_run_day,
     next_scheduled_run,
     previous_scheduled_run,
     scheduled_run_is_overdue,
 )
-from src.state.run_state_store import (
+from podcast_downloader.state.run_state_store import (
     RunKind,
     RunState,
     RunStateStore,

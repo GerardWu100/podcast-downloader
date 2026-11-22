@@ -11,7 +11,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-PYPROJECT_FILE = Path(__file__).resolve().parent.parent / "pyproject.toml"
+PYPROJECT_FILE = Path(__file__).resolve().parents[2] / "pyproject.toml"
 
 
 def read_app_version() -> str:

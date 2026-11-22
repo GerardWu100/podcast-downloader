@@ -5,16 +5,16 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 import pytest
-from src.cookie_file import CookieFileStatus
-from src.log_timezone import LOG_TIME_ZONE
-from src.run_report import (
+from podcast_downloader.cookie_file import CookieFileStatus
+from podcast_downloader.log_timezone import LOG_TIME_ZONE
+from podcast_downloader.run_report import (
     MISSED_RUN_TITLE,
     RUN_ALERT_TITLE,
     RunFacts,
     build_missed_run_alert,
     build_run_alert,
 )
-from src.schedule import scheduled_run_is_overdue
+from podcast_downloader.schedule import scheduled_run_is_overdue
 
 NOW = datetime(2026, 9, 3, 7, 0, tzinfo=LOG_TIME_ZONE)
 HEALTHY_COOKIES = CookieFileStatus(

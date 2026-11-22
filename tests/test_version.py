@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from src.version import APP_VERSION
+from podcast_downloader.version import APP_VERSION
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SEMANTIC_VERSION = re.compile(r"\d+\.\d+\.\d+")

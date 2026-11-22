@@ -1,6 +1,6 @@
 """Generate the home-screen icons used when the web UI is installed on a phone.
 
-The artwork matches the inline SVG favicon in ``src/web/templates.py``: a blue
+The artwork matches the inline SVG favicon in ``src/podcast_downloader/web/templates.py``: a blue
 rounded square holding a white download arrow above a baseline.
 
 Run this only when the artwork changes:
@@ -48,7 +48,7 @@ MASKABLE_GLYPH_SCALE = 0.60
 APPLE_GLYPH_SCALE = 0.78
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-STATIC_DIR = PROJECT_ROOT / "src" / "web" / "static"
+STATIC_DIR = PROJECT_ROOT / "src" / "podcast_downloader" / "web" / "static"
 
 
 def _stroke_polyline(

@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 
 import pytest
-import src.cli as cli_module
-from src.config import PodcastConfig
-from src.state.bypass_store import BypassStore
-from src.state.queue_store import QueueStore
+import podcast_downloader.cli as cli_module
+from podcast_downloader.config import PodcastConfig
+from podcast_downloader.state.bypass_store import BypassStore
+from podcast_downloader.state.queue_store import QueueStore
 
 
 def _test_config(tmp_path: Path) -> PodcastConfig:
@@ -163,9 +163,9 @@ def test_cli_reports_config_error_and_exits_nonzero(monkeypatch, capsys) -> None
 
 
 def test_cli_module_entrypoint_shows_help() -> None:
-    """The scheduler should be able to run the CLI with ``python -m src.cli``."""
+    """The scheduler should be able to run the CLI with ``python -m podcast_downloader.cli``."""
     result = subprocess.run(
-        [sys.executable, "-m", "src.cli", "--help"],
+        [sys.executable, "-m", "podcast_downloader.cli", "--help"],
         capture_output=True,
         text=True,
         timeout=10,

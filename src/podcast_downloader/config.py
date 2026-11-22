@@ -42,7 +42,7 @@ DEFAULT_YOUTUBE_PLAYER_CLIENT = "web_embedded"
 # but produces the wrong result.
 DEFAULT_YTDLP_VERBOSE = False
 # Wall-clock schedule for automatic runs: 06:00 local time, every second
-# calendar day. `src/schedule.py` turns these two numbers into run instants.
+# calendar day. `src/podcast_downloader/schedule.py` turns these two numbers into run instants.
 # How many days before the YouTube sign-in cookies expire to start warning
 # after a run. Zero turns the warning off; an expired file is always reported.
 DEFAULT_COOKIE_EXPIRY_WARNING_DAYS = 14

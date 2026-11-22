@@ -45,7 +45,7 @@ WHITE = "#f7fbff"
 MUTED = "#b6c9d8"
 
 # Banner (cover image). The icon copies the web app's own icon in
-# ``src/web/static/icon-192.png``: a blue rounded square with a download arrow.
+# ``src/podcast_downloader/web/static/icon-192.png``: a blue rounded square with a download arrow.
 BANNER_ICON_BLUE = "#2563eb"
 # Waveform bars: x range in data units, and the stretch cut out as a sponsor read.
 WAVEFORM_LEFT, WAVEFORM_RIGHT = 5.3, 15.1

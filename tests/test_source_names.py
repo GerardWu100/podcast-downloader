@@ -6,12 +6,12 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from src.media.youtube import SourceKind, SourceName, source_kind
-from src.state.queue_store import QueueStore
-from src.state.source_map_store import SOURCE_NAMES_FILE_NAME, SourceMapStore
-from src.web import routes
-from src.web.app import create_app
-from src.web.source_names import SourceNameResolver, fallback_source_label
+from podcast_downloader.media.youtube import SourceKind, SourceName, source_kind
+from podcast_downloader.state.queue_store import QueueStore
+from podcast_downloader.state.source_map_store import SOURCE_NAMES_FILE_NAME, SourceMapStore
+from podcast_downloader.web import routes
+from podcast_downloader.web.app import create_app
+from podcast_downloader.web.source_names import SourceNameResolver, fallback_source_label
 
 CHANNEL_URL = "https://www.youtube.com/@example-podcast/videos"
 PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLexample-playlist"

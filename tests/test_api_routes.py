@@ -11,23 +11,27 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
-from src.credentials import CREDENTIALS_FILENAME
-from src.passwords import hash_password
-from src.state.activity_store import ActivityLogStore
-from src.state.archive_store import ArchiveStore
-from src.state.auth_store import AuthStore
-from src.state.bypass_store import BypassStore
-from src.state.queue_store import QueueStore
-from src.state.run_state_store import RunKind, RunStateStore, run_state_file_for
-from src.web import api_routes, routes
-from src.web.account_auth import (
+from podcast_downloader.credentials import CREDENTIALS_FILENAME
+from podcast_downloader.passwords import hash_password
+from podcast_downloader.state.activity_store import ActivityLogStore
+from podcast_downloader.state.archive_store import ArchiveStore
+from podcast_downloader.state.auth_store import AuthStore
+from podcast_downloader.state.bypass_store import BypassStore
+from podcast_downloader.state.queue_store import QueueStore
+from podcast_downloader.state.run_state_store import (
+    RunKind,
+    RunStateStore,
+    run_state_file_for,
+)
+from podcast_downloader.web import api_routes, routes
+from podcast_downloader.web.account_auth import (
     MAX_CREDENTIAL_LENGTH,
     MAX_FAILED_ATTEMPTS,
     CredentialCheck,
     check_credentials,
 )
-from src.web.api_routes import AddUrlRequest
-from src.web.queue_actions import AddUrlOutcome, add_url_to_queue
+from podcast_downloader.web.api_routes import AddUrlRequest
+from podcast_downloader.web.queue_actions import AddUrlOutcome, add_url_to_queue
 
 ACCOUNT_NAME = "listener"
 ACCOUNT_PASSWORD = "a-real-password"
@@ -515,7 +519,7 @@ def test_health_returns_503_when_the_scheduled_run_never_happened(
     """
     from datetime import datetime
 
-    from src.log_timezone import LOG_TIME_ZONE
+    from podcast_downloader.log_timezone import LOG_TIME_ZONE
 
     request = _build_request(tmp_path)
     # Well past the 06:00 run on 2026-09-03, with the last run two days before.
@@ -541,7 +545,7 @@ def test_health_treats_a_run_in_progress_as_healthy(
     """A long run is not a failed run, whatever the clock says."""
     from datetime import datetime
 
-    from src.log_timezone import LOG_TIME_ZONE
+    from podcast_downloader.log_timezone import LOG_TIME_ZONE
 
     request = _build_request(tmp_path)
     monkeypatch.setattr(
@@ -575,8 +579,8 @@ def test_parallel_wrong_guesses_cannot_exceed_the_ban_threshold(
     import threading
     import time
 
-    import src.web.account_auth as account_auth_module
-    from src.credentials import StoredAccount
+    import podcast_downloader.web.account_auth as account_auth_module
+    from podcast_downloader.credentials import StoredAccount
 
     hashed_attempts: list[str] = []
 

@@ -4,7 +4,7 @@ Scheduled runs follow a wall clock, not a stopwatch. They start at
 ``scheduled_run_hour`` on every ``scheduled_run_interval_days``-th calendar
 day, both read from ``config.toml``, which by default means 06:00 Toronto time
 every other day. Restarting the container, redeploying, or pressing Run in the
-browser therefore never moves the schedule. ``src/schedule.py`` owns the rule
+browser therefore never moves the schedule. ``src/podcast_downloader/schedule.py`` owns the rule
 that turns those two settings into run times.
 """
 
@@ -19,25 +19,29 @@ from datetime import datetime
 from pathlib import Path
 
 import uvicorn
-from src.cli import EXIT_DOWNLOADS_FAILED
-from src.config import CONFIG_FILENAME, ConfigError, load_config
-from src.credentials import sync_ui_credentials
-from src.human_time import format_clock_time
-from src.log_timezone import local_now
-from src.notifications.apprise_client import notifier_for_data_dir
-from src.run_report import RunAlert, build_failed_run_alert, build_missed_run_alert
-from src.schedule import (
+from podcast_downloader.cli import EXIT_DOWNLOADS_FAILED
+from podcast_downloader.config import CONFIG_FILENAME, ConfigError, load_config
+from podcast_downloader.credentials import sync_ui_credentials
+from podcast_downloader.human_time import format_clock_time
+from podcast_downloader.log_timezone import local_now
+from podcast_downloader.notifications.apprise_client import notifier_for_data_dir
+from podcast_downloader.run_report import (
+    RunAlert,
+    build_failed_run_alert,
+    build_missed_run_alert,
+)
+from podcast_downloader.schedule import (
     next_scheduled_run,
     previous_scheduled_run,
     scheduled_run_is_overdue,
 )
-from src.state.run_state_store import (
+from podcast_downloader.state.run_state_store import (
     RunKind,
     RunState,
     RunStateStore,
     run_state_file_for,
 )
-from src.trigger import (
+from podcast_downloader.trigger import (
     download_trigger,
     pop_full_playlist_download_requests,
     pop_full_queue_run_request,
@@ -62,7 +66,7 @@ RUN_INTERVAL_DAYS = CONFIG.scheduled_run_interval_days
 
 def _cli_command() -> list[str]:
     """Return the CLI command with the Python executable used by this process."""
-    return [sys.executable, "-m", "src.cli"]
+    return [sys.executable, "-m", "podcast_downloader.cli"]
 
 
 def _next_run_time() -> datetime:
@@ -406,7 +410,9 @@ def run_scheduler_in_background() -> None:
 
 
 def start_web() -> None:
-    uvicorn.run("src.api:app", host="0.0.0.0", port=8000, log_level="info")
+    uvicorn.run(
+        "podcast_downloader.api:app", host="0.0.0.0", port=8000, log_level="info"
+    )
 
 
 if __name__ == "__main__":

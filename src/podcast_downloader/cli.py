@@ -188,7 +188,7 @@ def main() -> int:
     int
         Process exit status: zero after a successful command, otherwise one.
     """
-    project_root = Path(__file__).resolve().parents[1]
+    project_root = Path(__file__).resolve().parents[2]
     # Docker stores state in /data; local runs use the project root.
     data_dir = Path(os.environ.get("PODCAST_DATA_DIR", str(project_root)))
     try:

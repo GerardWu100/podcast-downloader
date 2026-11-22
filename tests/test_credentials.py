@@ -5,14 +5,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from src.credentials import (
+from podcast_downloader.credentials import (
     CREDENTIALS_FILENAME,
     load_ui_accounts,
     login_is_required,
     parse_env_file,
     sync_ui_credentials,
 )
-from src.passwords import is_password_hash, verify_password
+from podcast_downloader.passwords import is_password_hash, verify_password
 
 
 def _write_env(data_dir: Path, *accounts: tuple[str, str]) -> Path:

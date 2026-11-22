@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from src.passwords import hash_password, is_password_hash, verify_password
+from podcast_downloader.passwords import (
+    hash_password,
+    is_password_hash,
+    verify_password,
+)
 
 
 def test_hash_password_round_trip() -> None:

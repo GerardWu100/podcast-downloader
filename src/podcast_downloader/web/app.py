@@ -185,13 +185,13 @@ def create_app(
         Optional in-process scheduler wake-up collaborator.
     source_name_resolver:
         Looks up channel and playlist names for the queue page. ``None``, the
-        default, shows URLs only and never calls ``yt-dlp``; ``src/api.py``
+        default, shows URLs only and never calls ``yt-dlp``; ``src/podcast_downloader/api.py``
         passes the real one.
 
     Returns
     -------
     FastAPI
-        Application exposed by ``uvicorn src.api:app``.
+        Application exposed by ``uvicorn podcast_downloader.api:app``.
     """
     # Construct every production collaborator in one place. Tests may replace
     # any member with a store rooted in a temporary directory.

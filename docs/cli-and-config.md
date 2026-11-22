@@ -37,16 +37,16 @@ Use `--skip-age-check` with either add command to bypass the waiting period for
 a direct YouTube video on its next run. Other sites do not use this wait.
 
 The web UI offers the same option. For a direct URL, it starts
-`python -m src.cli --download-single-url "<url>"` and handles only that URL.
+`python -m podcast_downloader.cli --download-single-url "<url>"` and handles only that URL.
 The checkbox also records a one-use exception for a new YouTube video.
 
 For a playlist, it starts
-`python -m src.cli --download-full-playlist "<url>"`. This downloads every
+`python -m podcast_downloader.cli --download-full-playlist "<url>"`. This downloads every
 playlist entry immediately; scheduled runs consider only the newest
 `channel_count` entries.
 
 Each saved queue row also has **Run now**. It starts
-`python -m src.cli --download-source-now "<url>"` for only that source. A direct
+`python -m podcast_downloader.cli --download-source-now "<url>"` for only that source. A direct
 video bypasses `min_channel_video_age_hours`. A channel or playlist keeps that
 age gate and the `channel_count` limit while checking for eligible videos
 immediately.

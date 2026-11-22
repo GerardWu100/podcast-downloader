@@ -25,15 +25,15 @@ This wiki is for people who want to know how it works, change it, or run it in a
 
 ## Main parts
 
-- `src/cli.py`: command-line entrypoint.
-- `src/downloads/`: download orchestration, `yt-dlp`, and audio metadata.
-- `src/media/`: generic URL validation and YouTube-specific policy.
-- `src/state/`: locked queue, archive, bypass, activity, authentication, and last-run state.
-- `src/web/`: FastAPI construction, routes, authentication policy, and rendering.
-- `src/api.py`: small Uvicorn deployment entrypoint.
-- `src/schedule.py`: when automatic runs happen; 06:00 every other day by default.
-- `src/run_report.py`: whether a finished run is worth a notification.
-- `src/human_time.py`: the wording for times and durations shown to a person.
+- `src/podcast_downloader/cli.py`: command-line entrypoint.
+- `src/podcast_downloader/downloads/`: download orchestration, `yt-dlp`, and audio metadata.
+- `src/podcast_downloader/media/`: generic URL validation and YouTube-specific policy.
+- `src/podcast_downloader/state/`: locked queue, archive, bypass, activity, authentication, and last-run state.
+- `src/podcast_downloader/web/`: FastAPI construction, routes, authentication policy, and rendering.
+- `src/podcast_downloader/api.py`: small Uvicorn deployment entrypoint.
+- `src/podcast_downloader/schedule.py`: when automatic runs happen; 06:00 every other day by default.
+- `src/podcast_downloader/run_report.py`: whether a finished run is worth a notification.
+- `src/podcast_downloader/human_time.py`: the wording for times and durations shown to a person.
 - `start.py`: Docker-oriented process supervisor for the API plus scheduler.
 
 ## Project shape
