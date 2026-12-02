@@ -47,7 +47,8 @@ flowchart LR
 
 You need a computer that stays on, with [Docker](https://docs.docker.com/engine/install/).
 Nothing else: no clone, no build, no config file to write. The image works on
-ordinary PCs and servers (amd64) and on Raspberry Pi or ARM servers (arm64).
+Intel and AMD machines (amd64), Apple silicon Macs with a Linux container
+engine, and 64-bit Arm servers and Raspberry Pis (arm64).
 
 ### Option A: Docker Compose (recommended)
 
@@ -63,15 +64,18 @@ services:
       - "6847:8000"           # web page at http://<server>:6847
     environment:
       - TZ=America/Toronto    # your time zone; runs start at 06:00 on this clock
+      - HOST_UID=${HOST_UID:-1000}
+      - HOST_GID=${HOST_GID:-1000}
     volumes:
-      - ~/.containers/podcast-downloader:/data   # settings, queue, cookies, logs
-      - ~/downloads/podcasts:/downloads          # the MP3 library
-      - ~/downloads/temporary:/temporary         # files still being processed
+      - ~/.containers/podcast-downloader:/data:Z  # settings, queue, cookies, logs
+      - ~/downloads/podcasts:/downloads:z         # the shared MP3 library
+      - ~/downloads/temporary:/temporary:Z        # files still being processed
 ```
 
-Then start it from that folder:
+In the same new folder, save your user and group IDs for future updates, then start the service:
 
 ```bash
+printf 'HOST_UID=%s\nHOST_GID=%s\n' "$(id -u)" "$(id -g)" >> .env
 docker compose up -d
 ```
 
@@ -85,9 +89,10 @@ proxy or Apprise can reach it.
 docker run -d --name podcast-downloader --restart unless-stopped \
   -p 6847:8000 \
   -e TZ=America/Toronto \
-  -v ~/.containers/podcast-downloader:/data \
-  -v ~/downloads/podcasts:/downloads \
-  -v ~/downloads/temporary:/temporary \
+  -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
+  -v ~/.containers/podcast-downloader:/data:Z \
+  -v ~/downloads/podcasts:/downloads:z \
+  -v ~/downloads/temporary:/temporary:Z \
   ghcr.io/gerardwu100/podcast-downloader:latest
 ```
 
@@ -96,7 +101,11 @@ docker run -d --name podcast-downloader --restart unless-stopped \
 | Check | Why | What to change |
 |---|---|---|
 | The left side of each `/data`, `/downloads`, `/temporary` line | Those are the folders on your computer | Any folder you like. Point Audiobookshelf at the `/downloads` one. |
-| Run `id -u` and `id -g` | The MP3 files should belong to you | If either is not `1000`, add `HOST_UID` and `HOST_GID` with those numbers next to `TZ` |
+| Your numeric user and group IDs | The MP3 files should belong to you | When moving hosts, update `HOST_UID` and `HOST_GID` in the Compose folder's `.env` from `id -u` and `id -g`. |
+
+On Fedora and other hosts with SELinux, Docker labels the settings and scratch
+folders for this container (`:Z`) and the library for sharing with Audiobookshelf
+(`:z`). Use dedicated folders. Docker ignores these labels on hosts without SELinux.
 
 Then open **`http://<server address>:6847`**. There is no login by default.
 

@@ -1,6 +1,8 @@
 # Run the published image without cloning the repository. This file is all
 # the server needs; save it as docker-compose.yml in an empty folder.
 #
+# Before first start, save your numeric IDs in the Compose folder:
+#   printf 'HOST_UID=%s\nHOST_GID=%s\n' "$(id -u)" "$(id -g)" >> .env
 # Start:   docker compose up -d
 # Update:  docker compose pull && docker compose up -d
 #
@@ -29,17 +31,17 @@ services:
       # The entrypoint repairs mounted-file ownership, then runs the app with
       # this host user and group. Change both if `id -u` and `id -g` on the
       # server do not print 1000.
-      - HOST_UID=1000
-      - HOST_GID=1000
+      - HOST_UID=${HOST_UID:-1000}
+      - HOST_GID=${HOST_GID:-1000}
     volumes:
       # Folder on your machine, then the path inside the container. Edit the
       # left side to keep files somewhere else; keep the right side as it is.
       # Settings, queue, cookies, and logs:
-      - $HOME/.containers/podcast-downloader:/data
+      - $HOME/.containers/podcast-downloader:/data:Z
       # The MP3 library; point Audiobookshelf at the left side:
-      - $HOME/downloads/podcasts:/downloads
+      - $HOME/downloads/podcasts:/downloads:z
       # Files still being processed:
-      - $HOME/downloads/temporary:/temporary
+      - $HOME/downloads/temporary:/temporary:Z
     networks:
       - single
 

@@ -21,9 +21,9 @@ services:
       # Folder on your machine, then the path inside the container. Edit the
       # left side to keep files somewhere else; the right sides pair with the
       # three directory settings above and must stay as they are.
-      - $HOME/.containers/podcast-downloader:/data
-      - $HOME/downloads/podcasts/:/downloads
-      - $HOME/downloads/temporary:/temporary
+      - $HOME/.containers/podcast-downloader:/data:Z
+      - $HOME/downloads/podcasts/:/downloads:z
+      - $HOME/downloads/temporary:/temporary:Z
     secrets:
       # Compose mounts the repository .env at runtime; it is never copied into
       # an image layer. The entrypoint seeds /data/.env only on first boot.
