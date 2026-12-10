@@ -44,7 +44,8 @@ if needed:
 docker network inspect single >/dev/null 2>&1 || docker network create single
 ```
 
-The published-image setup creates that network itself when it is missing.
+The published-image setup (`docker-compose.example.yml`) uses the same
+external network, so create it once there too.
 
 ## Published image
 
