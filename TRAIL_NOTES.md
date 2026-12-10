@@ -24,6 +24,7 @@
 
 - 2026-10-31: Keep yt-dlp `--output` a bare filename template; with an absolute template yt-dlp ignores `--paths`. Put folders in `--paths home:` and `--paths temp:`.
 - 2026-08-23: Rumble's Cloudflare returns 403 to plain requests. It needs `--impersonate chrome`, nightly yt-dlp, and the `curl-cffi` extra.
+- 2026-12-09: Even with impersonation, the server got 403 on yt-dlp's `embedJS/u3` JSON request while pages loaded (not reproducible from a home Mac). The embed page holds the same record as `p.f["<id>"]={...}`, a JavaScript literal whose tail (`loaded:v()`) is not JSON, and its `ua` map nests formats under height keys. `downloads/rumble_fallback.py` handles both.
 - 2026-09-27: Subtracting two datetimes that share one `ZoneInfo` gives wall-clock time, an hour off across daylight-saving changes. Use timestamps for elapsed time.
 - 2026-08-26: The CSP needs `manifest-src 'self'` and `worker-src 'self'`; without them `default-src 'none'` silently blocks phone-app install. The manifest and `/sw.js` must stay public, because browsers fetch the manifest without cookies.
 - 2026-08-10: `/logs` must return 401, not redirect, on an expired session, or the log box fills with login-page HTML.

@@ -69,7 +69,9 @@ same way from the form and the API.
    A row-level direct-video run deliberately skips this test.
 6. Download the selected items as audio. Use SponsorBlock only for YouTube.
 7. For exact Rumble hosts, use Chrome request impersonation through
-   `curl-cffi` so Cloudflare accepts the requests.
+   `curl-cffi` so Cloudflare accepts the requests. If a Rumble download fails,
+   read the video record from the embed page and download from it with
+   `--load-info-json` (`downloads/rumble_fallback.py`).
 8. Follow `always_use_cookies` for YouTube: try with cookies first or without
    them first, then try the other option after a failure, timeout, empty result,
    or placeholder-only metadata.
