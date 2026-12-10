@@ -4,6 +4,9 @@ One version covers the server, the Docker image, and the browser extension.
 
 ## Unreleased
 
+- `docker-compose.example.yml` joins the `single` network as `external: true`,
+  so Compose no longer warns on every start when another project created it.
+  On a new server, create it once with `docker network create single`.
 - Rumble: when `yt-dlp`'s Rumble extractor fails, for example with
   `Unable to download JSON metadata: HTTP Error 403: Forbidden`, the
   downloader reads the video from Rumble's embed page and downloads its audio

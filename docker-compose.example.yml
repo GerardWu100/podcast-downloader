@@ -1,8 +1,10 @@
 # Run the published image without cloning the repository. This file is all
 # the server needs; save it as docker-compose.yml in an empty folder.
 #
-# Before first start, save your numeric IDs in the Compose folder:
+# Before first start, save your numeric IDs in the Compose folder and create
+# the shared network (both are one-time steps):
 #   printf 'HOST_UID=%s\nHOST_GID=%s\n' "$(id -u)" "$(id -g)" >> .env
+#   docker network inspect single >/dev/null 2>&1 || docker network create single
 # Start:   docker compose up -d
 # Update:  docker compose pull && docker compose up -d
 #
@@ -47,6 +49,8 @@ services:
 
 networks:
   # Shared network where a reverse proxy and Apprise can reach this container.
-  # Compose joins it if it exists and creates it if it does not.
+  # It belongs to no single Compose project, so it is external: Compose joins
+  # it and never creates or removes it. Without `external`, Compose warns on
+  # every start when another project created it.
   single:
-    name: single
+    external: true
