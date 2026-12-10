@@ -178,6 +178,7 @@ missing entry appears only on a machine that ran the generator before building.
 - `yt-dlp` is not pinned in `uv.lock`. Docker installs the latest nightly release with `yt-dlp[default,curl-cffi]` during `docker build` and upgrades it at each container start when `YT_DLP_AUTO_UPDATE=true`. Locally, run `uv pip install --prerelease allow "yt-dlp[default,curl-cffi]"` after `uv sync`.
 - The Docker image includes Deno, a supported JavaScript runtime for current `yt-dlp` YouTube extraction.
 - Rumble downloads pass `--impersonate chrome`; `curl-cffi` supplies the browser-like network transport Rumble’s Cloudflare checks require.
+- `[RumbleEmbed] ...: Unable to download JSON metadata: HTTP Error 403` is recovered automatically by the Rumble embed-page fallback. If both fail, `download.log` shows both attempts; the fallback's line names the media URL it tried.
 - `ERROR: unable to download video data: HTTP Error 403: Forbidden` usually means YouTube now requires a GVS PO Token, not that the network or cookies are broken. Metadata succeeds, but the audio transfer is refused. See `youtube_player_client` in [cli-and-config.md](cli-and-config.md).
 - When a download fails, `download.log` holds the exact `yt-dlp` command and complete output for every attempt. `activity.log` records the cause in one line. Copy the logged command to reproduce the failure by hand.
 - Scheduled updates affect only `yt-dlp` and the dependencies in its `default` and `curl-cffi` groups.

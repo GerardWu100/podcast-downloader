@@ -4,6 +4,10 @@ One version covers the server, the Docker image, and the browser extension.
 
 ## Unreleased
 
+- Rumble: when `yt-dlp`'s Rumble extractor fails, for example with
+  `Unable to download JSON metadata: HTTP Error 403: Forbidden`, the
+  downloader reads the video from Rumble's embed page and downloads its audio
+  file directly. Metadata is kept when the page has it and is optional.
 - The server code is one package, `podcast_downloader`, in
   `src/podcast_downloader/`. Local commands change from `python -m src.cli` and
   `uvicorn src.api:app` to `python -m podcast_downloader.cli` and

@@ -129,6 +129,17 @@ look like it came from Chrome.
 This setting is limited to Rumble. Other non-YouTube sites keep the ordinary
 `--no-playlist` command.
 
+Rumble's Cloudflare can still refuse the one JSON request that `yt-dlp`'s
+Rumble extractor makes (`[RumbleEmbed] ...: Unable to download JSON metadata:
+HTTP Error 403: Forbidden`) while the HTML pages load. After any failed Rumble
+download, the downloader reads the embed page `https://rumble.com/embed/<id>/`,
+which holds the same video record, and runs `yt-dlp --load-info-json` on it.
+It takes the audio-only AAC file, else the HLS playlist. Title, channel, date,
+and thumbnail are copied when the record has them; if they are missing, the
+episode still downloads, named after its embed ID. The log marks this attempt
+as "Rumble embed-page fallback". If the embed page gives no media link, the
+original error is the one reported.
+
 ## YouTube player client
 
 YouTube exposes streams through several player APIs, called “player clients”

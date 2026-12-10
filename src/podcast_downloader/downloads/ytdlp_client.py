@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import shlex
 import subprocess
@@ -12,11 +13,19 @@ from pathlib import Path
 from ..config import DEFAULT_DOWNLOAD_TIMEOUT_SECONDS
 from ..media.urls import is_rumble_url
 from ..media.youtube import is_youtube_url
+from .rumble_fallback import (
+    FetchPage,
+    fetch_page_impersonating_chrome,
+    find_rumble_video,
+)
 
 SPONSORBLOCK_CATEGORIES = "sponsor,selfpromo"
 DEFAULT_YOUTUBE_PLAYER_CLIENT = "web_embedded"
 RUMBLE_IMPERSONATE_TARGET = "chrome"
 YTDLP_OUTPUT_FILENAME_TEMPLATE = "%(channel,uploader)s - %(title)s [%(id)s].%(ext)s"
+# Info JSON the Rumble fallback writes into the work folder for one attempt.
+RUMBLE_FALLBACK_INFO_FILE_TEMPLATE = ".rumble-fallback-{embed_id}.info.json"
+RUMBLE_FALLBACK_LABEL = "Rumble embed-page fallback"
 # The browser activity feed is one line per event, so the cause shown there has
 # to stay short. The full text always remains in the detailed log.
 ACTIVITY_REASON_MAX_CHARS = 160
@@ -104,6 +113,8 @@ class YtDlpAttempt:
         Standard output, unmodified.
     stderr:
         Standard error, unmodified. Carries yt-dlp's errors and warnings.
+    label:
+        Names a special attempt in the log, such as the Rumble fallback.
     """
 
     command: list[str]
@@ -112,13 +123,15 @@ class YtDlpAttempt:
     returncode: int
     stdout: str
     stderr: str
+    label: str = ""
 
     def describe(self, attempt_number: int) -> str:
         """Return this attempt's full diagnostic block for the detailed log."""
         cookie_state = "with cookies" if self.used_cookies else "without cookies"
         verbose_state = ", verbose" if self.verbose else ""
+        label_state = f", {self.label}" if self.label else ""
         sections = [
-            f"attempt {attempt_number} ({cookie_state}{verbose_state}) "
+            f"attempt {attempt_number} ({cookie_state}{verbose_state}{label_state}) "
             f"exited {self.returncode}",
             f"  command: {shlex.join(self.command)}",
         ]
@@ -251,6 +264,9 @@ class YtDlpClient:
         When ``True``, pass ``-v`` on every attempt. The retry attempt is
         always verbose regardless, so this only affects first attempts and
         runs that never retry.
+    fetch_page:
+        Returns a URL's HTML for the Rumble embed-page fallback. Tests pass a
+        fake; the default uses Chrome impersonation through curl-cffi.
     """
 
     def __init__(
@@ -263,6 +279,7 @@ class YtDlpClient:
         download_timeout_seconds: int = DEFAULT_DOWNLOAD_TIMEOUT_SECONDS,
         youtube_player_client: str = DEFAULT_YOUTUBE_PLAYER_CLIENT,
         verbose: bool = False,
+        fetch_page: FetchPage = fetch_page_impersonating_chrome,
     ) -> None:
         self.cookies_file = cookies_file
         self.always_use_cookies = always_use_cookies
@@ -271,6 +288,7 @@ class YtDlpClient:
         self.download_timeout_seconds = download_timeout_seconds
         self.youtube_player_client = youtube_player_client.strip()
         self.verbose = verbose
+        self.fetch_page = fetch_page
 
     def snapshot_audio(self, work_dir: Path) -> AudioSnapshot:
         """Capture recursive MP3 modification time and size state."""
@@ -300,15 +318,9 @@ class YtDlpClient:
             if before_snapshot.files.get(audio_file) != after_state
         )
 
-    def build_download_command(
-        self,
-        url: str,
-        work_dir: Path,
-        cookies_file: Path | None,
-        *,
-        verbose: bool = False,
-    ) -> list[str]:
-        """Build one audio-download command with a safe URL separator."""
+    @staticmethod
+    def _audio_options(work_dir: Path, *, verbose: bool) -> list[str]:
+        """Return the options every audio download shares."""
         # `--paths` only applies to relative output templates; an absolute
         # `--output` makes yt-dlp ignore it and warn. Setting both the final
         # (`home`) and scratch (`temp`) folders here keeps every file inside
@@ -338,6 +350,18 @@ class YtDlpClient:
             # available. It prints the cookie file path but never cookie
             # values, so it is safe to keep in the log.
             command.append("-v")
+        return command
+
+    def build_download_command(
+        self,
+        url: str,
+        work_dir: Path,
+        cookies_file: Path | None,
+        *,
+        verbose: bool = False,
+    ) -> list[str]:
+        """Build one audio-download command with a safe URL separator."""
+        command = self._audio_options(work_dir, verbose=verbose)
         if is_youtube_url(url):
             command.extend(["--sponsorblock-remove", SPONSORBLOCK_CATEGORIES])
             # Pinning the player client keeps yt-dlp off the API responses whose
@@ -364,6 +388,20 @@ class YtDlpClient:
         command.extend(["--", url])
         return command
 
+    def build_info_file_command(self, info_file: Path, work_dir: Path) -> list[str]:
+        """Build a Rumble fallback command that downloads from an info JSON.
+
+        The attempt is always verbose: it only runs after a failure, and its
+        log should show which media URL was taken.
+        """
+        return [
+            *self._audio_options(work_dir, verbose=True),
+            "--impersonate",
+            RUMBLE_IMPERSONATE_TARGET,
+            "--load-info-json",
+            str(info_file),
+        ]
+
     def _run_attempt(
         self,
         url: str,
@@ -379,6 +417,19 @@ class YtDlpClient:
             cookies_file,
             verbose=verbose,
         )
+        return self._run_command(
+            command, used_cookies=cookies_file is not None, verbose=verbose
+        )
+
+    def _run_command(
+        self,
+        command: list[str],
+        *,
+        used_cookies: bool,
+        verbose: bool,
+        label: str = "",
+    ) -> YtDlpAttempt:
+        """Run one bounded ``yt-dlp`` command and record what it reported."""
         # Debug level reaches the detailed log file but not the terminal, so
         # the exact flags are always recoverable without console noise.
         self.logger.debug("yt-dlp command: %s", shlex.join(command))
@@ -391,12 +442,50 @@ class YtDlpClient:
         )
         return YtDlpAttempt(
             command=command,
-            used_cookies=cookies_file is not None,
+            used_cookies=used_cookies,
             verbose=verbose,
             returncode=process.returncode,
             stdout=process.stdout or "",
             stderr=process.stderr or "",
+            label=label,
         )
+
+    def _run_rumble_fallback(self, url: str, work_dir: Path) -> YtDlpAttempt | None:
+        """Download a Rumble video from its embed page's video record.
+
+        Returns ``None`` when the embed page gives no media URL; the failed
+        extractor attempt then stays the reported outcome, because its error
+        says more than "the fallback found nothing".
+        """
+        try:
+            video = find_rumble_video(url, self.fetch_page)
+        except Exception as exc:  # noqa: BLE001
+            # RumbleFallbackError, urllib's OSError, and curl-cffi's own
+            # request errors, which this module does not import, all land here.
+            self.logger.warning(
+                "%s found no media for %s: %s", RUMBLE_FALLBACK_LABEL, url, exc
+            )
+            return None
+
+        info_file = work_dir / RUMBLE_FALLBACK_INFO_FILE_TEMPLATE.format(
+            embed_id=video.embed_id
+        )
+        info_file.write_text(json.dumps(video.info), encoding="utf-8")
+        self.logger.info(
+            "%s: downloading %s from %s",
+            RUMBLE_FALLBACK_LABEL,
+            video.embed_id,
+            video.info["formats"][0]["url"],
+        )
+        try:
+            return self._run_command(
+                self.build_info_file_command(info_file, work_dir),
+                used_cookies=False,
+                verbose=True,
+                label=RUMBLE_FALLBACK_LABEL,
+            )
+        finally:
+            info_file.unlink(missing_ok=True)
 
     def _first_attempt_cookies(self, url: str) -> Path | None:
         """Choose cookies for the first attempt according to configured policy."""
@@ -505,6 +594,20 @@ class YtDlpClient:
                 before_snapshot,
                 after_snapshot,
             )
+
+        # Rumble's extractor needs one JSON request that Cloudflare sometimes
+        # refuses. The embed page holds the same record, so try it before
+        # giving up. It runs after any Rumble failure, since an extractor that
+        # breaks for another reason is just as well served by it.
+        if (attempts[-1].returncode != 0 or not changed_files) and is_rumble_url(url):
+            fallback_attempt = self._run_rumble_fallback(url, work_dir)
+            if fallback_attempt is not None:
+                attempts.append(fallback_attempt)
+                after_snapshot = self.snapshot_audio(work_dir)
+                changed_files = self.changed_audio_files(
+                    before_snapshot,
+                    after_snapshot,
+                )
 
         return YtDlpResult(
             attempts=attempts,
