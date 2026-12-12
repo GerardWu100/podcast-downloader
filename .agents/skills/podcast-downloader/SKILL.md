@@ -1,12 +1,12 @@
 ---
 name: podcast-downloader
-description: Control the user's self-hosted Podcast Downloader, which turns YouTube and Rumble channels, playlists, and videos into sponsor-free MP3 podcasts for Audiobookshelf. Use when the user wants to add a video, channel, or playlist to their podcasts, asks what new episodes downloaded, whether something failed, whether the downloader is working, or wants a download run now. Not for podcast research, search, or transcripts.
+description: Control the user's self-hosted Podcast Downloader, which turns YouTube and Rumble channels, playlists, and videos into sponsor-free MP3 podcasts for Audiobookshelf. Use for adding or managing sources, changing downloader settings, starting downloads, checking new episodes and diagnosing failures.
 ---
 
 # Podcast Downloader
 
-The user runs Podcast Downloader on their own server. You talk to it over its
-small JSON API with `curl`. Everything here works from this one file.
+The user runs Podcast Downloader on their own server. Use the JSON API with
+`curl` or the web interface for the requested task.
 
 ## Install this skill
 
@@ -23,37 +23,29 @@ use** below.
 
 ## First use: connect to the server
 
-1. Ask the user: "What address do you open Podcast Downloader at?" For
-   example `http://192.168.1.20:6847`. Add `http://` to a home-network address
-   typed without a scheme.
-2. Save it, with no trailing slash, as the only line of
-   `~/.config/podcast-downloader/server`.
-3. Test it:
-
-   ```bash
-   PD_SERVER=$(cat ~/.config/podcast-downloader/server)
-   curl -sS --max-time 15 "$PD_SERVER/api/ping"
-   ```
-
-   - `{"ok": true, "app": "podcast-downloader", "login_required": false, ...}`:
-     done. Most servers have no login.
-   - HTTP 401: the server has a login. Ask the user for the username and
-     password from the server's `.env` (`UI_USERNAME`, `UI_PASSWORD`), or ask
-     them to create the file themselves. Write
-     `~/.config/podcast-downloader/curl.conf` containing exactly
-     `user = "USERNAME:PASSWORD"`, then run
-     `chmod 600 ~/.config/podcast-downloader/curl.conf`. Never print, echo, or
-     repeat the password, and never put it on a command line.
-   - Any other answer: show it to the user. The address is probably wrong.
+1. Check for an existing setup or an open Podcast Downloader tab. Ask for
+   the server address only if it is missing or ambiguous.
+2. For a one-time request, use the open page or set `PD_SERVER` for this
+   shell. For a requested installation, save the address without a trailing
+   slash in `~/.config/podcast-downloader/server`.
+3. Use the connection check below. A successful response has `ok: true` and
+   `app: "podcast-downloader"`. The `login_required` field tells you whether
+   the server checked a login. If authentication is needed, use an existing
+   matching configuration or the browser sign-in page. Keep passwords out of
+   chat, output and command lines.
 
 ## Calling the API
 
-Start every shell session with these two lines. The second one adds the login
-only when `curl.conf` exists.
+For a one-time address, set `PD_SERVER` to that address and use
+`PD=(curl -sS --max-time 15)`. For a saved server, use the setup below
+after checking that any saved login belongs to that server.
 
 ```bash
 PD_SERVER=$(cat ~/.config/podcast-downloader/server)
-PD=(curl -sS --max-time 15); [ -f ~/.config/podcast-downloader/curl.conf ] && PD+=(-K ~/.config/podcast-downloader/curl.conf)
+PD=(curl -sS --max-time 15)
+if [ -f ~/.config/podcast-downloader/curl.conf ]; then
+  PD+=(-K ~/.config/podcast-downloader/curl.conf)
+fi
 ```
 
 | To | Run |
@@ -95,7 +87,7 @@ so SponsorBlock can mark the sponsors, unless `skip_age_check` is true.
 | `Waiting for age gate:` | Too new; it downloads on a later run |
 | `Stream not finished:` | A livestream that is live, scheduled, or still processing; it downloads on a later run once finished |
 | `Skipped Short:` | A YouTube Short, skipped on purpose |
-| `Needs attention:` | Something the user must fix, such as YouTube blocking the server |
+| `Needs attention:` | Check the reported cause and the server's current status |
 | `Deleted expired MP3:` | Retention removed an old episode |
 
 To answer "what's new?", list the `Downloaded:` lines since the last time the
@@ -116,17 +108,16 @@ the server looks them up.
 
 ## Rules
 
-- On 401 the saved login is wrong; on 429 the server has blocked this machine
-  for 15 minutes after repeated wrong passwords. Stop and tell the user. Never
-  guess passwords.
+- A 401 can mean missing or rejected credentials. Check the intended server
+  and sign-in state. A 429 after repeated failures means a temporary login
+  ban. Respect the timeout and continue with independent diagnostics.
 - If an add times out, check `/api/queue` before sending it again.
 - Do not start `/api/run` again while one is running, and do not run it on a
   timer. The server keeps its own schedule.
-- Repeated `Failed:` lines mentioning HTTP 403 or "Sign in to confirm" mean
-  YouTube is blocking the server. Tell the user to upload fresh YouTube
-  cookies on the web page's **Settings** page. You cannot do that through the
-  API.
-- Removing a source, changing settings, cookies, and alerts are on the web
-  page at the same address. Point the user there.
+- For repeated 403 or sign-in errors, check the activity log and cookie
+  status. A refused request alone does not establish that cookies expired.
+- For requested work on sources, settings, cookies or alerts, use the
+  server's web interface with a browser or computer use. Verify the result.
+  Ask the user only for steps that still need their access or decision.
 
 More detail: https://github.com/GerardWu100/podcast-downloader/wiki
