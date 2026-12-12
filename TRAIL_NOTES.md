@@ -13,7 +13,8 @@
 - 2026-09-01: The last-run record covers only whole-queue passes; single-URL and single-playlist runs are deliberately left out.
 - 2026-08-28: The extension sends only the URL, never `skip_age_check`: that flag makes a one-use age bypass and forces a full-playlist run, which are server decisions.
 - 2026-08-26: The API and extension reuse the web account in an `Authorization: Basic` header (the session cookie is `HttpOnly` and `SameSite=lax`). No CSRF token, CORS headers or `WWW-Authenticate`; extension settings use `storage.local`, not `sync`, so the password is not copied to other profiles.
-- 2026-07-26: Add a provider interface only when a second site needs its own expansion or metadata rules; YouTube rules stay apart from generic URL checks.
+- 2026-12-12: Rumble channels needed their own listing, so cross-site source rules live in `media/sources.py` (kind, videos-or-lives feed, display name), Rumble listing in `media/rumble.py`, and both sites share `filter_channel_entries`. Still no provider class: two sites do not need one.
+- 2026-12-12: A channel's feed comes from its URL tab (videos by default; `/streams` or `/livestreams` for lives); "both" is two queue lines sharing one folder. Chosen over a per-source setting because it needs no new state file and the extension already sends the tab URL.
 
 ## Assumptions
 
@@ -22,6 +23,7 @@
 
 ## Gotchas
 
+- 2026-12-12: yt-dlp's Rumble channel extractor keeps only `/c/<name>` and lists the front page, which mixes videos and lives, so `/livestreams` cannot go through yt-dlp. Each tab page embeds its list as `<rum-videos-grid><script type="application/json">{"items": [...]}`, about 24 per page, with `live`, `livestream_status` (2 = live now, 0 = ended), and `is_short`.
 - 2026-12-12: yt-dlp's `--match-filters` skip exits 0 with "does not pass filter" on stdout and no file, so it must be checked before the exit status and before the Rumble fallback. A YouTube upcoming stream and a Rumble stream with no formats raise an error before the filter runs; the premiere markers and the embed page's `live` code catch those.
 - 2026-10-31: Keep yt-dlp `--output` a bare filename template; with an absolute template yt-dlp ignores `--paths`. Put folders in `--paths home:` and `--paths temp:`.
 - 2026-08-23: Rumble's Cloudflare returns 403 to plain requests. It needs `--impersonate chrome`, nightly yt-dlp, and the `curl-cffi` extra.

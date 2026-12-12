@@ -627,7 +627,13 @@ def test_queue_lists_the_saved_sources(tmp_path: Path) -> None:
 
     assert body == {
         "sources": [
-            {"url": YOUTUBE_VIDEO_URL, "name": None, "author": None, "kind": "video"}
+            {
+                "url": YOUTUBE_VIDEO_URL,
+                "name": None,
+                "author": None,
+                "kind": "video",
+                "feed": None,
+            }
         ]
     }
 

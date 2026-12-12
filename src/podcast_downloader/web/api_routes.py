@@ -45,7 +45,7 @@ from pydantic import BaseModel, Field
 from ..config import PodcastConfig
 from ..credentials import load_ui_accounts, login_is_required
 from ..log_timezone import local_now
-from ..media.youtube import source_kind
+from ..media.sources import channel_feed, source_kind
 from ..schedule import next_scheduled_run, scheduled_run_is_overdue
 from ..state.activity_store import NO_ACTIVITY_MESSAGE, ActivityLogStore
 from ..state.archive_store import ArchiveStore
@@ -341,8 +341,9 @@ def list_queue(request: Request) -> JSONResponse:
     Returns
     -------
     JSONResponse
-        ``{"sources": [{"url", "name", "author", "kind"}, ...]}`` in queue
-        order. ``kind`` is ``channel``, ``playlist``, or ``video``. ``name`` is
+        ``{"sources": [{"url", "name", "author", "kind", "feed"}, ...]}`` in queue
+        order. ``kind`` is ``channel``, ``playlist``, or ``video``; ``feed`` is
+        ``videos`` or ``lives`` for a channel and ``null`` otherwise. ``name`` is
         the channel, playlist, or video name and ``author`` the channel behind
         a playlist or video; both are ``null`` until the background lookup has
         finished, and asking starts that lookup.
@@ -363,11 +364,18 @@ def list_queue(request: Request) -> JSONResponse:
                     "name": names[url].name if url in names else None,
                     "author": names[url].author if url in names else None,
                     "kind": str(source_kind(url)),
+                    "feed": _feed_value(url),
                 }
                 for url in source_urls
             ]
         }
     )
+
+
+def _feed_value(url: str) -> str | None:
+    """Return ``"videos"`` or ``"lives"`` for a channel, ``None`` otherwise."""
+    feed = channel_feed(url)
+    return str(feed) if feed is not None else None
 
 
 @router.get("/activity")

@@ -15,9 +15,9 @@ from .config import (
     load_config,
 )
 from .downloads.service import PodcastDownloadService
+from .media.sources import is_channel_or_playlist
 from .media.urls import is_supported_media_url
 from .media.youtube import (
-    is_channel_or_playlist,
     is_youtube_playlist,
     is_youtube_url,
     normalize_youtube_url,

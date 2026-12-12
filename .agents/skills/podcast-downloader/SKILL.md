@@ -1,6 +1,6 @@
 ---
 name: podcast-downloader
-description: Control the user's self-hosted Podcast Downloader, which turns YouTube channels, playlists, and videos into sponsor-free MP3 podcasts for Audiobookshelf. Use when the user wants to add a video, channel, or playlist to their podcasts, asks what new episodes downloaded, whether something failed, whether the downloader is working, or wants a download run now. Not for podcast research, search, or transcripts.
+description: Control the user's self-hosted Podcast Downloader, which turns YouTube and Rumble channels, playlists, and videos into sponsor-free MP3 podcasts for Audiobookshelf. Use when the user wants to add a video, channel, or playlist to their podcasts, asks what new episodes downloaded, whether something failed, whether the downloader is working, or wants a download run now. Not for podcast research, search, or transcripts.
 ---
 
 # Podcast Downloader
@@ -59,6 +59,7 @@ PD=(curl -sS --max-time 15); [ -f ~/.config/podcast-downloader/curl.conf ] && PD
 | To | Run |
 |---|---|
 | Add a video, channel, or playlist | `"${PD[@]}" -H 'Content-Type: application/json' -d '{"url": "URL"}' "$PD_SERVER/api/add-url"` |
+| Follow a channel's lives | Add its live tab: `youtube.com/@name/streams` or `rumble.com/c/name/livestreams`. A plain channel link follows videos; add both links to follow both |
 | Add and download now (skip the one-day wait, or a whole playlist) | same, with `-d '{"url": "URL", "skip_age_check": true}'` |
 | See what happened recently | `"${PD[@]}" "$PD_SERVER/api/activity?lines=50"` |
 | List the sources, with their names | `"${PD[@]}" "$PD_SERVER/api/queue"` |
@@ -106,8 +107,9 @@ A brand-new server also answers 503 until its first run finishes.
 **`/api/run`** answers 202 when a run started, and 409 when one is already
 running.
 
-**`/api/queue`** returns `{"sources": [{"url", "name", "author", "kind"}]}`.
-`kind` is `channel`, `playlist`, or `video`; `author` is the channel behind a
+**`/api/queue`** returns `{"sources": [{"url", "name", "author", "kind", "feed"}]}`.
+`kind` is `channel`, `playlist`, or `video`; `feed` is `videos` or `lives` for
+a channel and `null` otherwise; `author` is the channel behind a
 playlist or video. Refer to sources by `name` ("Example Playlist by Example
 Channel"). Both are `null` for a few seconds after a source is added, while
 the server looks them up.

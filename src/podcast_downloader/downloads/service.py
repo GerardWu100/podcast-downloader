@@ -24,6 +24,8 @@ from ..config import (
 )
 from ..cookie_file import describe_cookie_file
 from ..log_timezone import LOG_TIME_ZONE, OPERATOR_LOG_TIMESTAMP_FORMAT, local_now
+from ..media.rumble import expand_rumble_channel, is_rumble_channel_url
+from ..media.sources import SourceKind, is_channel_or_playlist, source_kind
 from ..media.urls import is_supported_media_url
 from ..media.youtube import (
     expand_channel_or_playlist,
@@ -31,7 +33,6 @@ from ..media.youtube import (
     get_youtube_channel_display_name,
     get_youtube_channel_folder_name,
     get_youtube_playlist_folder_name,
-    is_channel_or_playlist,
     is_old_enough,
     is_youtube_playlist,
     is_youtube_short_url,
@@ -492,32 +493,13 @@ class PodcastDownloadService:
         )
         self._cleanup_intermediate_root_temp_files()
 
-    def _is_youtube_channel_source(self, source_url: str) -> bool:
-        """Return whether a queue source is a YouTube channel, not a playlist."""
-        if not is_youtube_url(source_url):
-            return False
-
-        parsed = urlparse(source_url)
-        query_values = parse_qs(parsed.query)
-        if query_values.get("list", [""])[0]:
-            return False
-
-        path_parts = [part for part in parsed.path.split("/") if part]
-        if not path_parts:
-            return False
-
-        first_part = path_parts[0]
-        if first_part.startswith("@"):
-            return True
-        # "/channel/" with no ID is not a channel. It resolves to the singles
-        # folder, which retention must never touch.
-        return first_part in {"c", "channel", "user"} and len(path_parts) >= 2
-
     def _retention_channel_output_dirs(self, urls: list[str]) -> set[Path]:
         """Return output folders eligible for retention cleanup."""
         retention_dirs: set[Path] = set()
         for url in urls:
-            if self._is_youtube_channel_source(url):
+            # "/channel/" with no ID is not a channel. It resolves to the
+            # singles folder, which retention must never touch.
+            if source_kind(url) is SourceKind.CHANNEL:
                 retention_dirs.add(self._download_output_dir_for_source(url))
 
         return retention_dirs
@@ -1210,6 +1192,15 @@ class PodcastDownloadService:
     def _expand_queue_url(self, url: str) -> list[DownloadTarget]:
         """Turn one queue entry into individual download targets."""
         output_dir = self._download_output_dir_for_source(url)
+        if is_rumble_channel_url(url):
+            return [
+                DownloadTarget(
+                    video_url=video_url, output_dir=output_dir, use_archive=True
+                )
+                for video_url in expand_rumble_channel(
+                    url, self.channel_count, self.logger
+                )
+            ]
         if is_channel_or_playlist(url):
             video_urls = expand_channel_or_playlist(
                 url,

@@ -59,7 +59,11 @@ same way from the form and the API.
 2. Normalize direct YouTube video URLs to canonical watch URLs.
 3. Expand YouTube channels and playlists with `yt-dlp --flat-playlist`.
    Channels use `/videos` for normal uploads, `/streams` for livestreams,
-   and `/videos` for a bare channel URL. Scheduled playlist checks consider
+   and `/videos` for a bare channel URL. Rumble channels (`/c/name`,
+   `/user/name`) use `/videos` or `/livestreams` the same way, read from the
+   JSON list inside the tab page (`media/rumble.py`), because yt-dlp's
+   Rumble channel extractor drops the tab. Both feeds of one channel resolve
+   to the same folder. Scheduled playlist checks consider
    only the newest `channel_count` entries.
 4. Wait for direct YouTube videos when
    `min_channel_video_age_hours > 0`, unless the user skips the wait.
@@ -130,7 +134,7 @@ replaces the original with an atomic rename, so the path stays the same but the
 inode changes.
 
 Retention uses the embedded local completion date, not the release date or file
-modification time. It applies only to current YouTube channel folders. Files
+modification time. It applies only to current YouTube and Rumble channel folders. Files
 without a readable date or source URL stay in place because they cannot be
 identified safely.
 

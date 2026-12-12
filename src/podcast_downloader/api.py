@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from .media.youtube import get_source_display_name
+from .media.sources import get_source_display_name
 from .state.source_map_store import SOURCE_NAMES_FILE_NAME, SourceMapStore
 from .web import routes
 from .web.app import create_app

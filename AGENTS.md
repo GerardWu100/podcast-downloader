@@ -37,7 +37,9 @@ detection of YouTube 403/PO-token breakage) rather than gain new features.
   accounts that exist are enough.
 - Transcripts, search, or research features.
 - A public RSS feed. Audiobookshelf already handles distribution.
-- Support for sites yt-dlp does not already handle incidentally.
+- Support for sites yt-dlp does not already handle incidentally. The one
+  exception is Rumble channel tabs (videos or lives), which the owner asked
+  for and `media/rumble.py` reads from Rumble's own page JSON.
 
 ## Standing invariants
 

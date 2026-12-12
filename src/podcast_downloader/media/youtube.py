@@ -6,7 +6,6 @@ import logging
 import re
 import subprocess
 from datetime import datetime, timedelta, timezone
-from enum import StrEnum
 from typing import NamedTuple
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse, urlunparse
@@ -16,6 +15,10 @@ from .urls import is_supported_media_url, normalized_hostname
 
 YTDLP_MISSING_VALUE_PLACEHOLDERS = {"", "NA", "N/A", "None", "none", "null"}
 YOUTUBE_CHANNEL_CONTENT_TABS = {"streams", "videos"}
+YOUTUBE_LIVES_TAB = "streams"
+# A channel listing asks for this many entries per wanted place, because
+# Shorts, fresh uploads, and unfinished streams are filtered out afterwards.
+CHANNEL_CANDIDATES_PER_PLACE = 6
 YOUTUBE_CHANNEL_ID_PATTERN = re.compile(r"^UC[\w-]{20,}$")
 YTDLP_METADATA_TIMEOUT_SECONDS = 30
 FULL_PLAYLIST_EXPANSION_TIMEOUT_SECONDS = 300
@@ -82,7 +85,7 @@ def is_youtube_playlist(url: str) -> bool:
     )
 
 
-def is_channel_or_playlist(url: str) -> bool:
+def is_youtube_channel_or_playlist(url: str) -> bool:
     """Return ``True`` for YouTube channel, user, handle, or playlist URLs."""
     if not is_youtube_url(url):
         return False
@@ -107,6 +110,15 @@ def is_youtube_short_url(url: str) -> bool:
         return False
 
     return is_youtube_url(url) and "/shorts/" in parsed.path
+
+
+def is_youtube_lives_url(url: str) -> bool:
+    """Return whether a YouTube channel URL selects its live tab (``/streams``)."""
+    if not _is_channel_url(url.rstrip("/")):
+        return False
+    path_parts = [part for part in urlparse(url).path.split("/") if part]
+    tab_parts = path_parts[_channel_identity_part_count(path_parts) :]
+    return tab_parts[:1] == [YOUTUBE_LIVES_TAB]
 
 
 def looks_like_youtube_channel_id(name: str) -> bool:
@@ -145,7 +157,7 @@ def _youtube_cookie_attempts(
     return None, cookies_file
 
 
-def _fetch_ytdlp_print_line(
+def fetch_ytdlp_print_line(
     url: str,
     print_template: str,
     logger: logging.Logger,
@@ -248,7 +260,7 @@ def get_youtube_channel_display_name(
     always_use_cookies: bool = False,
 ) -> str | None:
     """Return a readable channel name for one video or channel URL."""
-    metadata_line = _fetch_ytdlp_print_line(
+    metadata_line = fetch_ytdlp_print_line(
         url,
         "%(channel)s\t%(uploader)s",
         logger,
@@ -280,7 +292,7 @@ def get_youtube_channel_folder_name(
     always_use_cookies: bool = False,
 ) -> str | None:
     """Return a stable channel folder name, preferring an ``@`` handle."""
-    metadata_line = _fetch_ytdlp_print_line(
+    metadata_line = fetch_ytdlp_print_line(
         url,
         "%(channel)s\t%(uploader_id)s",
         logger,
@@ -317,7 +329,7 @@ def get_youtube_playlist_folder_name(
     identifier, which is usually an opaque ``PL...`` string. ``None`` means the
     caller should keep its existing URL-derived fallback.
     """
-    metadata_line = _fetch_ytdlp_print_line(
+    metadata_line = fetch_ytdlp_print_line(
         url,
         "%(playlist_title)s",
         logger,
@@ -334,86 +346,7 @@ def get_youtube_playlist_folder_name(
     return playlist_title or None
 
 
-class SourceKind(StrEnum):
-    """What a queue source is, which decides how it is named and handled."""
-
-    CHANNEL = "channel"
-    PLAYLIST = "playlist"
-    VIDEO = "video"
-
-
-def source_kind(url: str) -> SourceKind:
-    """Return whether a queue URL is a YouTube channel, a playlist, or one video."""
-    if is_youtube_playlist(url):
-        return SourceKind.PLAYLIST
-    if is_channel_or_playlist(url):
-        return SourceKind.CHANNEL
-    return SourceKind.VIDEO
-
-
-class SourceName(NamedTuple):
-    """How a queue source is shown: its name, and who made it.
-
-    Attributes
-    ----------
-    name:
-        Channel name, playlist title, or video title.
-    author:
-        The channel behind a playlist or video, or ``None`` for a channel,
-        which is its own author.
-    """
-
-    name: str
-    author: str | None
-
-
-def get_source_display_name(
-    url: str,
-    logger: logging.Logger,
-    cookies_file: Path | None = None,
-    always_use_cookies: bool = False,
-) -> SourceName | None:
-    """Return the name a person knows a queue source by, and its author.
-
-    One flat ``yt-dlp`` call reads the playlist-level fields, which are the
-    channel's name for a channel URL (even on its ``/videos`` tab) and the
-    playlist's title and owner for a playlist; for a single video the item's
-    own title and channel are used. Examples: ``SourceName("YouTube", None)``,
-    ``SourceName("Deep clean dreams", "YouTube")``.
-
-    Returns
-    -------
-    SourceName | None
-        ``None`` when ``yt-dlp`` could not tell, such as while YouTube is
-        blocking requests. The caller keeps showing the URL then.
-    """
-    metadata_line = _fetch_ytdlp_print_line(
-        url,
-        "%(playlist_channel)s\t%(playlist_uploader)s\t%(playlist_title)s"
-        "\t%(title)s\t%(channel)s",
-        logger,
-        cookies_file,
-        always_use_cookies,
-    )
-    if metadata_line is None:
-        return None
-    # Before: "YouTube\tYouTube\tYouTube - Videos\tNA\tNA" (channel URL).
-    # After:  for each part, the fields worth trying, best first.
-    playlist_channel, playlist_uploader, playlist_title, item_title, item_channel = (
-        metadata_line.split("\t") + [""] * 5
-    )[:5]
-    name_fields, author_fields = {
-        SourceKind.CHANNEL: ((playlist_channel, playlist_uploader, item_channel), ()),
-        SourceKind.PLAYLIST: ((playlist_title,), (playlist_channel, playlist_uploader)),
-        SourceKind.VIDEO: ((item_title,), (item_channel,)),
-    }[source_kind(url)]
-    name = _first_readable_value(name_fields)
-    if name is None:
-        return None
-    return SourceName(name, _first_readable_value(author_fields))
-
-
-def _first_readable_value(values: tuple[str, ...]) -> str | None:
+def first_readable_value(values: tuple[str, ...]) -> str | None:
     """Return the first value yt-dlp actually filled in, skipping raw channel IDs."""
     for value in values:
         if _metadata_value_is_present(value) and not looks_like_youtube_channel_id(
@@ -560,7 +493,9 @@ def _build_expansion_command(
     """
     is_channel = _is_channel_url(url_clean)
     expansion_url = _channel_tab_expansion_url(url_clean) if is_channel else url_clean
-    fetch_count = channel_count * 6 if is_channel else channel_count
+    fetch_count = (
+        channel_count * CHANNEL_CANDIDATES_PER_PLACE if is_channel else channel_count
+    )
     command = [
         "yt-dlp",
         "--flat-playlist",
@@ -583,9 +518,9 @@ def _build_expansion_command(
 
 
 class ExpandedEntry(NamedTuple):
-    """One listed video from a channel or playlist.
+    """One listed video from a channel or playlist, on YouTube or Rumble.
 
-    Each field is yt-dlp's raw text, and ``NA`` when yt-dlp has no value.
+    The text fields use yt-dlp's raw text, and ``NA`` when there is no value.
     Example line: ``https://www.youtube.com/watch?v=abc\t1765500000\t20251212\twas_live``.
     """
 
@@ -593,16 +528,25 @@ class ExpandedEntry(NamedTuple):
     timestamp_raw: str
     upload_date: str
     live_status: str
+    is_short: bool
 
 
 def _split_expanded_entry(entry: str) -> ExpandedEntry:
     """Split one tab-delimited ``yt-dlp`` metadata line into useful fields."""
-    parts = entry.split("\t") + [""] * 3
-    return ExpandedEntry(*parts[:4])
+    video_url, timestamp_raw, upload_date, live_status = (entry.split("\t") + [""] * 3)[
+        :4
+    ]
+    return ExpandedEntry(
+        video_url,
+        timestamp_raw,
+        upload_date,
+        live_status,
+        is_short=is_youtube_short_url(video_url),
+    )
 
 
-def _filter_channel_entries(
-    entries: list[str],
+def filter_channel_entries(
+    entries: list[ExpandedEntry],
     channel_count: int,
     min_channel_video_age_hours: int,
     logger: logging.Logger,
@@ -622,12 +566,8 @@ def _filter_channel_entries(
     too_new_count = 0
     unknown_age_count = 0
 
-    for entry in entries:
-        video_url, timestamp_raw, upload_date, live_status = _split_expanded_entry(
-            entry
-        )
-
-        if is_youtube_short_url(video_url):
+    for video_url, timestamp_raw, upload_date, live_status, is_short in entries:
+        if is_short:
             shorts_count += 1
             continue
 
@@ -713,8 +653,8 @@ def _expand_channel_or_playlist_once(
     raw_entries = [line.strip() for line in result.stdout.split("\n") if line.strip()]
     all_entries = [
         entry
-        for entry in raw_entries
-        if is_supported_media_url(_split_expanded_entry(entry).video_url)
+        for entry in map(_split_expanded_entry, raw_entries)
+        if is_supported_media_url(entry.video_url)
     ]
     logger.info("Fetched %s usable entries from channel/playlist", len(all_entries))
     if not all_entries:
@@ -722,7 +662,7 @@ def _expand_channel_or_playlist_once(
         return None
 
     if _is_channel_url(url_clean):
-        return _filter_channel_entries(
+        return filter_channel_entries(
             all_entries,
             channel_count,
             min_channel_video_age_hours,
@@ -732,7 +672,7 @@ def _expand_channel_or_playlist_once(
     # Keep playlist order and ignore the extra fields used for age checks. Slice
     # defensively in case an extractor ignores `--playlist-end`.
     playlist_entries = all_entries if full_playlist else all_entries[:channel_count]
-    video_urls = [_split_expanded_entry(entry).video_url for entry in playlist_entries]
+    video_urls = [entry.video_url for entry in playlist_entries]
     logger.info("Found %s videos", len(video_urls))
     return video_urls
 

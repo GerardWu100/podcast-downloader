@@ -40,8 +40,9 @@ from ..cookie_file import (
 from ..credentials import CREDENTIALS_FILENAME, load_ui_accounts, login_is_required
 from ..human_time import format_clock_time, format_time_ago, format_time_until
 from ..log_timezone import local_now
+from ..media.sources import SourceName
 from ..media.urls import is_supported_media_url
-from ..media.youtube import SourceName, normalize_youtube_url, source_kind
+from ..media.youtube import normalize_youtube_url
 from ..notifications.apprise_client import (
     APPRISE_INFO_TYPE,
     AppriseNotifier,
@@ -72,7 +73,7 @@ from .account_auth import (
 )
 from .auth import client_ip, request_is_secure, security_headers
 from .queue_actions import add_url_to_queue
-from .source_names import SOURCE_KIND_LABELS, fallback_source_label
+from .source_names import fallback_source_label, source_kind_label
 from .templates import (
     render_help_page,
     render_login_page,
@@ -894,7 +895,7 @@ def queue_page(request: Request, msg: str = "") -> HTMLResponse:
             f' target="_blank" rel="noopener noreferrer">'
             f"{html.escape(source_names[url].name if url in source_names else fallback_source_label(url))}</a>"
             f"{_author_html(source_names.get(url))}"
-            f'<span class="q-kind">{SOURCE_KIND_LABELS[source_kind(url)]}</span>'
+            f'<span class="q-kind">{source_kind_label(url)}</span>'
             f"</div>"
             f'<div class="q-actions">'
             f'<form method="post" action="/run-source">'

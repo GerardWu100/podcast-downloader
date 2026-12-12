@@ -1,6 +1,6 @@
 # Podcast Downloader
 
-Turn YouTube channels, playlists, and videos into **sponsor-free MP3 podcasts**
+Turn YouTube and Rumble channels, playlists, and videos into **sponsor-free MP3 podcasts**
 for [Audiobookshelf](https://www.audiobookshelf.org/). Add a channel once; new
 episodes show up in your podcast app on their own.
 
@@ -134,6 +134,20 @@ lists what changed.
 3. **Listen.** In Audiobookshelf, add a podcast library that points at the MP3
    folder. Each channel becomes its own podcast.
 
+### Videos, lives, or both
+
+A YouTube or Rumble channel follows its videos unless you add its live tab.
+Livestreams download only after they have finished.
+
+| Follow | YouTube | Rumble |
+|---|---|---|
+| Videos (default) | `youtube.com/@name` | `rumble.com/c/name` |
+| Lives | `youtube.com/@name/streams` | `rumble.com/c/name/livestreams` |
+| Both | add both links | add both links |
+
+The list tags each row **Channel videos** or **Channel lives**. Both links of
+one channel save into the same folder, so Audiobookshelf shows one podcast.
+
 ```text
 ~/downloads/podcasts/
 ├── example-podcast/             ← one folder per channel or playlist
@@ -225,7 +239,7 @@ list the sources, read recent activity, start a run, and check health.
 |---|---|
 | Downloads fail with `HTTP 403` or "Sign in to confirm you're not a bot" | YouTube is blocking the server. Export cookies from a browser where you are signed in to YouTube (`yt-dlp --cookies-from-browser chrome --cookies cookies.txt`) and upload the file on the Settings page. |
 | The Settings page says cookies expire soon | Export and upload fresh cookies the same way. |
-| A livestream shows **Live** | Normal. The stream was still live, scheduled, or being processed. A later run downloads it once it has finished. For a YouTube channel's live streams, add its `/streams` URL, such as `https://www.youtube.com/@name/streams`. |
+| A livestream shows **Live** | Normal. The stream was still live, scheduled, or being processed. A later run downloads it once it has finished. |
 | A new video shows **Wait** | Normal. A new video waits a day so SponsorBlock can mark the sponsors. To skip the wait for one video, tick **Run now** when you add it. |
 | The container keeps restarting | Run `docker logs podcast-downloader`. A bad `config.toml` line is named in the last lines. |
 | The MP3 files belong to root or another user | Set `HOST_UID` and `HOST_GID` (see *Before you start*) and restart. |

@@ -12,10 +12,10 @@ This wiki is for people who want to know how it works, change it, or run it in a
 ## What it does
 
 - Accepts direct video URLs from `http` and `https` sites.
-- Accepts YouTube `youtu.be` short links, channel URLs, channel livestream tabs, and playlist URLs.
-- Finds the configured number of recent videos in each YouTube channel or playlist with `yt-dlp`.
-- Uses the channel tab as the source mode: `/videos` means normal uploads, `/streams` means livestream entries, and a bare channel URL defaults to `/videos`.
-- Filters out YouTube Shorts.
+- Accepts YouTube `youtu.be` short links, channel URLs, channel livestream tabs, and playlist URLs, and Rumble channel URLs (`/c/name`, `/user/name`).
+- Finds the configured number of recent videos in each YouTube channel or playlist with `yt-dlp`, and in each Rumble channel from its tab page.
+- Uses the channel tab as the source mode: `/streams` (YouTube) and `/livestreams` (Rumble) follow livestreams; a bare channel URL or `/videos` follows normal uploads. To follow both, queue both URLs; they share one folder.
+- Filters out Shorts, and skips livestreams that have not finished.
 - Can wait before downloading new YouTube videos, giving SponsorBlock time to add segment data.
 - Downloads audio as MP3 and stores it locally. The files also carry metadata,
   small descriptive tags such as the source URL and download date.

@@ -4,6 +4,16 @@ One version covers the server, the Docker image, and the browser extension.
 
 ## Unreleased
 
+- Rumble channels can be followed like YouTube channels: add
+  `rumble.com/c/name` (or `/user/name`). Each run checks the newest
+  `channel_count` videos, and retention deletes old episodes the same way.
+- Choose per channel whether to follow its videos, its lives, or both, on
+  YouTube and Rumble. A plain channel link follows videos (unchanged). The
+  live tab, `/streams` on YouTube or `/livestreams` on Rumble, follows lives.
+  Add both links to follow both; they publish into one folder, so
+  Audiobookshelf shows one podcast. The queue tags each row **Channel videos**
+  or **Channel lives**, and `GET /api/queue` adds a `feed` field
+  (`videos`, `lives`, or `null`).
 - Livestreams on YouTube and Rumble download only after they finish. A run
   that finds a stream live now, scheduled, or still being processed skips it
   and leaves it for a later run, so no episode is a partial recording. The

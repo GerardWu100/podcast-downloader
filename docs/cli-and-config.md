@@ -20,12 +20,15 @@ uv run python main.py --add-url "https://www.youtube.com/watch?v=..."
 uv run python main.py --add-url "https://www.youtube.com/@channel"
 uv run python main.py --add-url "https://www.youtube.com/@channel/videos"
 uv run python main.py --add-url "https://www.youtube.com/@channel/streams"
+uv run python main.py --add-url "https://rumble.com/c/channel"
+uv run python main.py --add-url "https://rumble.com/c/channel/livestreams"
 uv run python main.py --add-url "https://videos.example.com/watch/episode-1"
 uv run python main.py --add-url "https://www.youtube.com/watch?v=..." --skip-age-check
 ```
 
-For YouTube channels, `/videos` selects normal uploads and `/streams` selects
-livestreams. A bare channel URL uses `/videos`.
+For channels, `/videos` selects normal uploads, and `/streams` (YouTube) or
+`/livestreams` (Rumble) selects livestreams. A bare channel URL uses
+`/videos`. Queue both URLs to follow both; they publish into one folder.
 
 Read URLs from standard input and append them to the queue:
 
@@ -76,9 +79,9 @@ one `name = value` line per setting, with no section header. Whole numbers and
 | `output_dir` | Finished MP3 library | `downloads` |
 | `intermediate_dir` | Temporary work directory | `download_work` |
 | `channel_count` | Recent channel or playlist entries to check; at least `1` | `2` |
-| `min_channel_video_age_hours` | Minimum YouTube video age when known; at least `0` | `24` |
+| `min_channel_video_age_hours` | Minimum YouTube video age when known; at least `0`. Rumble has no SponsorBlock, so it never waits | `24` |
 | `delay_seconds` | Pause between downloads; at least `0` | `60` |
-| `retention_days` | Days to keep YouTube channel MP3s; at least `1`. The settings page edits it | `30` |
+| `retention_days` | Days to keep YouTube and Rumble channel MP3s; at least `1`. The settings page edits it | `30` |
 | `download_timeout_seconds` | Time limit for one attempt; at least `60` | `3600` |
 | `max_download_attempts` | Failed attempts that blame the video before it is dropped; at least `1`. Block and network failures do not count | `2` |
 | `scheduled_run_hour` | Local hour an automatic run starts, `0` to `23` | `6` |

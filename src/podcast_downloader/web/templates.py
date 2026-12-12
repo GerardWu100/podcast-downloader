@@ -844,7 +844,7 @@ def render_help_page(
 
       <h2>Using the queue</h2>
       <ul>
-        <li><strong>Add:</strong> paste a YouTube channel, playlist, livestream, or direct video URL. Channels and playlists stay in the queue and are checked again on every run; a direct video leaves the queue once it downloads.</li>
+        <li><strong>Add:</strong> paste a YouTube or Rumble channel, a YouTube playlist, or a direct video URL. A channel link follows its videos; its live tab (<code>/streams</code> on YouTube, <code>/livestreams</code> on Rumble) follows its lives. Add both to follow both. Channels and playlists stay in the queue and are checked again on every run; a direct video leaves the queue once it downloads.</li>
         <li><strong>Run now</strong> (the checkbox beside the box): skip the waiting period for the direct video you are adding, or download the playlist you are adding in full instead of only its most recent videos.</li>
         <li><strong>Run queue now</strong> (the button on the status line): check every source in the queue right away, the same work the automatic run does. It does not change when the next automatic run happens.</li>
         <li><strong>Remove:</strong> stop watching a queued URL. Audio already downloaded is kept.</li>

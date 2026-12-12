@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from podcast_downloader.media.youtube import SourceKind, SourceName, source_kind
+from podcast_downloader.media.sources import SourceKind, SourceName, source_kind
 from podcast_downloader.state.queue_store import QueueStore
 from podcast_downloader.state.source_map_store import (
     SOURCE_NAMES_FILE_NAME,
@@ -118,7 +118,7 @@ def test_queue_page_shows_names_and_kinds(tmp_path: Path, monkeypatch) -> None:
     assert ">Example Playlist</a>" in body
     assert ">by Example Channel</span>" in body
     assert ">@example-podcast</a>" in body
-    assert ">Playlist</span>" in body and ">Channel</span>" in body
+    assert ">Playlist</span>" in body and ">Channel videos</span>" in body
     # Only the source without a name was looked up.
     assert lookup.calls == [CHANNEL_URL]
 

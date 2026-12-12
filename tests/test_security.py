@@ -513,12 +513,18 @@ def test_normalize_youtube_url() -> None:
 
 def test_is_channel_or_playlist() -> None:
     """Channel and playlist detection tests."""
-    assert youtube.is_channel_or_playlist("https://www.youtube.com/@user")
-    assert youtube.is_channel_or_playlist("https://www.youtube.com/c/name")
-    assert youtube.is_channel_or_playlist("https://www.youtube.com/channel/UC123")
-    assert youtube.is_channel_or_playlist("https://www.youtube.com/playlist?list=PL123")
-    assert not youtube.is_channel_or_playlist("https://www.youtube.com/watch?v=abc")
-    assert not youtube.is_channel_or_playlist(
+    assert youtube.is_youtube_channel_or_playlist("https://www.youtube.com/@user")
+    assert youtube.is_youtube_channel_or_playlist("https://www.youtube.com/c/name")
+    assert youtube.is_youtube_channel_or_playlist(
+        "https://www.youtube.com/channel/UC123"
+    )
+    assert youtube.is_youtube_channel_or_playlist(
+        "https://www.youtube.com/playlist?list=PL123"
+    )
+    assert not youtube.is_youtube_channel_or_playlist(
+        "https://www.youtube.com/watch?v=abc"
+    )
+    assert not youtube.is_youtube_channel_or_playlist(
         "https://videos.example.com/playlist?list=abc"
     )
 
@@ -527,7 +533,7 @@ def test_channel_detection_ignores_markers_inside_query_values() -> None:
     """Only the parsed YouTube path can make a URL a monitored channel."""
     direct_url = "https://www.youtube.com/watch?v=abc&next=/@other-channel"
 
-    assert youtube.is_channel_or_playlist(direct_url) is False
+    assert youtube.is_youtube_channel_or_playlist(direct_url) is False
 
 
 def test_empty_expansion_retries_with_alternate_cookie_mode(

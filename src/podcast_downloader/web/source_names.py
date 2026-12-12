@@ -29,15 +29,25 @@ import time
 from collections.abc import Callable, Iterable
 from urllib.parse import urlparse
 
-from ..media.youtube import SourceKind, SourceName, source_kind
+from ..media.sources import (
+    ChannelFeed,
+    SourceKind,
+    SourceName,
+    channel_feed,
+    source_kind,
+)
 from ..state.source_map_store import SourceMapStore
 
 RETRY_AFTER_FAILURE_SECONDS = 15 * 60
-# The small tag shown beside each source's name on the queue page.
+# The small tag shown beside each source's name on the queue page. A channel's
+# tag also names its feed, so the videos and lives rows of one channel differ.
 SOURCE_KIND_LABELS = {
-    SourceKind.CHANNEL: "Channel",
     SourceKind.PLAYLIST: "Playlist",
     SourceKind.VIDEO: "Video",
+}
+CHANNEL_FEED_LABELS = {
+    ChannelFeed.VIDEOS: "Channel videos",
+    ChannelFeed.LIVES: "Channel lives",
 }
 
 _logger = logging.getLogger("web.source_names")
@@ -144,6 +154,14 @@ class SourceNameResolver:
             self._work.put(_STOP)
             self._worker.join()
             self._worker = None
+
+
+def source_kind_label(url: str) -> str:
+    """Return the queue tag for one source, such as ``"Channel lives"``."""
+    feed = channel_feed(url)
+    if feed is not None:
+        return CHANNEL_FEED_LABELS[feed]
+    return SOURCE_KIND_LABELS[source_kind(url)]
 
 
 def fallback_source_label(url: str) -> str:

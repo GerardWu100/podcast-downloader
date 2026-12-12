@@ -17,12 +17,8 @@ from ..media.live_status import (
 )
 from ..media.urls import is_rumble_url
 from ..media.youtube import is_youtube_url
-from .rumble_fallback import (
-    FetchPage,
-    RumbleStreamNotFinishedError,
-    fetch_page_impersonating_chrome,
-    find_rumble_video,
-)
+from ..media.rumble import FetchPage, fetch_page_impersonating_chrome
+from .rumble_fallback import RumbleStreamNotFinishedError, find_rumble_video
 
 SPONSORBLOCK_CATEGORIES = "sponsor,selfpromo"
 DEFAULT_YOUTUBE_PLAYER_CLIENT = "web_embedded"

@@ -2773,7 +2773,7 @@ def test_recovery_ignores_a_leftover_mp3_from_a_different_youtube_video(
     assert same_video == [leftover]
 
 
-def test_channel_path_without_an_id_is_not_a_retention_source(tmp_path) -> None:
+def test_retention_covers_channels_on_both_sites_but_not_singles(tmp_path) -> None:
     """A bare "/channel/" resolves to singles, which retention must not touch."""
     downloader = PodcastDownloadService(
         urls_file=tmp_path / "urls.txt",
@@ -2782,12 +2782,16 @@ def test_channel_path_without_an_id_is_not_a_retention_source(tmp_path) -> None:
     )
 
     assert (
-        downloader._is_youtube_channel_source("https://www.youtube.com/channel/")
-        is False
+        downloader._retention_channel_output_dirs(["https://www.youtube.com/channel/"])
+        == set()
     )
-    assert (
-        downloader._is_youtube_channel_source("https://www.youtube.com/@handle") is True
-    )
+    assert downloader._retention_channel_output_dirs(
+        [
+            "https://www.youtube.com/@handle",
+            "https://www.youtube.com/@handle/streams",
+            "https://rumble.com/c/SomeShow/livestreams",
+        ]
+    ) == {tmp_path / "downloads" / "handle", tmp_path / "downloads" / "SomeShow"}
 
 
 def test_archived_targets_are_skipped_without_pausing(tmp_path, monkeypatch) -> None:

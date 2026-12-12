@@ -16,12 +16,11 @@ from __future__ import annotations
 
 import json
 import re
-import urllib.request
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from ..media.rumble import FetchPage
 from ..media.urls import is_rumble_url
 
 RUMBLE_EMBED_URL_TEMPLATE = "https://rumble.com/embed/{embed_id}/"
@@ -29,17 +28,11 @@ RUMBLE_EMBED_URL_TEMPLATE = "https://rumble.com/embed/{embed_id}/"
 RUMBLE_EMBED_ID_PATTERN = re.compile(r"rumble\.com\\?/embed\\?/(?P<id>[0-9a-z]+)")
 # The embed page's player script stores each video as ``p.f["<id>"]={...}``.
 RUMBLE_VIDEO_RECORD_PATTERN = r'\.f\["{embed_id}"\]\s*=\s*(?=\{{)'
-# Rumble's own browser user agent target; the curl-cffi transport must match
-# the target yt-dlp uses for the same site.
-RUMBLE_PAGE_IMPERSONATE_TARGET = "chrome"
-RUMBLE_PAGE_FETCH_TIMEOUT_SECONDS = 60
 
 # Rumble's ``live`` codes, as yt-dlp's Rumble extractor reads them: 2 is live
 # now; 1 is a stream not started yet when ``livestream_has_dvr`` is set.
 RUMBLE_LIVE_NOW = 2
 RUMBLE_LIVE_SCHEDULED = 1
-
-FetchPage = Callable[[str], str]
 
 
 class RumbleFallbackError(Exception):
@@ -64,31 +57,6 @@ class RumbleVideo:
 
     embed_id: str
     info: dict[str, Any]
-
-
-def fetch_page_impersonating_chrome(url: str) -> str:
-    """Return a page's HTML using Chrome's network fingerprint when possible.
-
-    ``curl_cffi`` arrives with the ``yt-dlp[curl-cffi]`` install, so it is
-    imported only here, when a fallback actually runs. Without it the request
-    goes out through urllib, which Cloudflare may refuse.
-    """
-    try:
-        from curl_cffi import requests as curl_requests
-    except ImportError:
-        request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(
-            request, timeout=RUMBLE_PAGE_FETCH_TIMEOUT_SECONDS
-        ) as response:
-            return response.read().decode("utf-8", errors="replace")
-
-    response = curl_requests.get(
-        url,
-        impersonate=RUMBLE_PAGE_IMPERSONATE_TARGET,
-        timeout=RUMBLE_PAGE_FETCH_TIMEOUT_SECONDS,
-    )
-    response.raise_for_status()
-    return response.text
 
 
 def embed_id_from_url(url: str) -> str | None:
