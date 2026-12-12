@@ -15,31 +15,20 @@ purpose of this project is listening to podcasts, not maintaining a
 downloader. Work that makes the system more trustworthy or lower-touch serves
 the goal; work that adds surface area without doing either does not.
 
-## What "done" means
-
-The build phase is complete. The pipeline, web UI, JSON API, browser
-extensions, and Docker deployment all work and are tested. Remaining work is
-operational: the system should be able to tell its operator when it has
-quietly stopped working (heartbeat or digest notifications, cookie freshness,
-detection of YouTube 403/PO-token breakage) rather than gain new features.
-
-## In scope
+## Current priorities
 
 - Download correctness and failure visibility.
 - Keeping up with YouTube countermeasures (player clients, PO tokens,
   cookies) with the least possible manual intervention.
-- Small listening-quality improvements that ride the existing pipeline.
-  Chapter markers already ride along through `--add-metadata`.
+- Detect silent failures such as an expired login or a download that stops
+  producing files.
+- Improve listening quality. The pipeline already carries chapter markers
+  through `--add-metadata`.
 
-## Out of scope
-
-- Multi-user or multi-tenant operation. This is a personal tool; the three
-  accounts that exist are enough.
-- Transcripts, search, or research features.
-- A public RSS feed. Audiobookshelf already handles distribution.
-- Support for sites yt-dlp does not already handle incidentally. The one
-  exception is Rumble channel tabs (videos or lives), which the owner asked
-  for and `media/rumble.py` reads from Rumble's own page JSON.
+This is a personal library distributed through Audiobookshelf. Evaluate new
+features and sources by their benefit to listeners and maintenance cost.
+Start with yt-dlp. For example, `media/rumble.py` reads Rumble's channel
+tabs directly because the standard extractor mixes videos and live streams.
 
 ## Standing invariants
 
