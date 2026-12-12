@@ -393,7 +393,9 @@ def read_retention_days(config_path: Path) -> int:
         When the file cannot be parsed or the value is not a valid count.
     """
     return _require_minimum_int(
-        _get_int(read_settings(config_path), RETENTION_DAYS_KEY, DEFAULT_RETENTION_DAYS),
+        _get_int(
+            read_settings(config_path), RETENTION_DAYS_KEY, DEFAULT_RETENTION_DAYS
+        ),
         RETENTION_DAYS_KEY,
         MINIMUM_RETENTION_DAYS,
     )

@@ -104,7 +104,9 @@ class SourceMapStore:
         with locked_text_file(self._lock_file, "a+", fcntl.LOCK_EX):
             source_map = self._read_unlocked()
             remaining = {
-                url: value for url, value in source_map.items() if url not in removed_urls
+                url: value
+                for url, value in source_map.items()
+                if url not in removed_urls
             }
             if len(remaining) != len(source_map):
                 self._write_unlocked(remaining)

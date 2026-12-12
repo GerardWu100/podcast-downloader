@@ -371,7 +371,9 @@ def list_queue(request: Request) -> JSONResponse:
 
 
 @router.get("/activity")
-def recent_activity(request: Request, lines: int = DEFAULT_ACTIVITY_LINES) -> JSONResponse:
+def recent_activity(
+    request: Request, lines: int = DEFAULT_ACTIVITY_LINES
+) -> JSONResponse:
     """Return the newest lines of the activity log, oldest first.
 
     Each line reads ``[YYYY-MM-DD HH:MM] Event: detail``, for example

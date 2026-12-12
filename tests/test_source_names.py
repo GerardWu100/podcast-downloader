@@ -8,10 +8,16 @@ from types import SimpleNamespace
 
 from podcast_downloader.media.youtube import SourceKind, SourceName, source_kind
 from podcast_downloader.state.queue_store import QueueStore
-from podcast_downloader.state.source_map_store import SOURCE_NAMES_FILE_NAME, SourceMapStore
+from podcast_downloader.state.source_map_store import (
+    SOURCE_NAMES_FILE_NAME,
+    SourceMapStore,
+)
 from podcast_downloader.web import routes
 from podcast_downloader.web.app import create_app
-from podcast_downloader.web.source_names import SourceNameResolver, fallback_source_label
+from podcast_downloader.web.source_names import (
+    SourceNameResolver,
+    fallback_source_label,
+)
 
 CHANNEL_URL = "https://www.youtube.com/@example-podcast/videos"
 PLAYLIST_URL = "https://www.youtube.com/playlist?list=PLexample-playlist"
@@ -39,7 +45,10 @@ def test_source_kind_tells_channels_playlists_and_videos_apart() -> None:
 def test_fallback_label_is_the_handle_or_a_short_url() -> None:
     """Until a name is known, show something shorter than the full URL."""
     assert fallback_source_label(CHANNEL_URL) == "@example-podcast"
-    assert fallback_source_label(PLAYLIST_URL) == "youtube.com/playlist?list=PLexample-playlist"
+    assert (
+        fallback_source_label(PLAYLIST_URL)
+        == "youtube.com/playlist?list=PLexample-playlist"
+    )
 
 
 def test_resolver_looks_each_source_up_once_and_keeps_the_name(tmp_path: Path) -> None:
@@ -55,7 +64,9 @@ def test_resolver_looks_each_source_up_once_and_keeps_the_name(tmp_path: Path) -
     resolver.close()
 
     assert lookup.calls == [CHANNEL_URL]
-    assert store.read_all() == {CHANNEL_URL: {"name": "Example Podcast", "author": None}}
+    assert store.read_all() == {
+        CHANNEL_URL: {"name": "Example Podcast", "author": None}
+    }
 
 
 def test_resolver_waits_before_retrying_a_failed_lookup(tmp_path: Path) -> None:
@@ -87,7 +98,9 @@ def test_queue_page_shows_names_and_kinds(tmp_path: Path, monkeypatch) -> None:
     urls_file.write_text(f"{CHANNEL_URL}\n{PLAYLIST_URL}\n", encoding="utf-8")
     monkeypatch.setattr(routes, "DATA_DIR", tmp_path)
     store = SourceMapStore(tmp_path / SOURCE_NAMES_FILE_NAME)
-    store.remember(PLAYLIST_URL, {"name": "Example Playlist", "author": "Example Channel"})
+    store.remember(
+        PLAYLIST_URL, {"name": "Example Playlist", "author": "Example Channel"}
+    )
     lookup = _CountingLookup({})
     app = create_app(
         queue_store=QueueStore(urls_file, routes._logger),
@@ -114,7 +127,9 @@ def test_old_plain_text_names_are_looked_up_again(tmp_path: Path) -> None:
     """Names saved before authors existed are plain text; refetch them for the author."""
     store = SourceMapStore(tmp_path / "names.json")
     store.remember(PLAYLIST_URL, "Example Playlist")
-    lookup = _CountingLookup({PLAYLIST_URL: SourceName("Example Playlist", "Example Channel")})
+    lookup = _CountingLookup(
+        {PLAYLIST_URL: SourceName("Example Playlist", "Example Channel")}
+    )
     resolver = SourceNameResolver(store, lookup)
 
     resolver.request([PLAYLIST_URL])

@@ -267,9 +267,7 @@ def test_schedule_can_be_moved_to_another_hour_and_cadence(tmp_path: Path) -> No
 def test_unparseable_config_raises_config_error(tmp_path: Path) -> None:
     """A duplicated key must reach the operator as a one-line startup error."""
     config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        "channel_count = 2\nchannel_count = 3\n", encoding="utf-8"
-    )
+    config_path.write_text("channel_count = 2\nchannel_count = 3\n", encoding="utf-8")
 
     with pytest.raises(ConfigError, match="could not be parsed"):
         load_config(config_path, tmp_path)

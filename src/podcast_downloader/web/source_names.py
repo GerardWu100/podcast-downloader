@@ -80,7 +80,10 @@ class SourceNameResolver:
                 if url in known_names or url in self._pending:
                     continue
                 failed_at = self._failed_at.get(url)
-                if failed_at is not None and now - failed_at < RETRY_AFTER_FAILURE_SECONDS:
+                if (
+                    failed_at is not None
+                    and now - failed_at < RETRY_AFTER_FAILURE_SECONDS
+                ):
                     continue
                 self._pending.add(url)
                 self._work.put(url)
@@ -151,7 +154,11 @@ def fallback_source_label(url: str) -> str:
     """
     parsed = urlparse(url)
     path_parts = [part for part in parsed.path.split("/") if part]
-    if source_kind(url) is SourceKind.CHANNEL and path_parts and path_parts[0].startswith("@"):
+    if (
+        source_kind(url) is SourceKind.CHANNEL
+        and path_parts
+        and path_parts[0].startswith("@")
+    ):
         return path_parts[0]
     host = parsed.netloc.removeprefix("www.")
     rest = parsed.path + (f"?{parsed.query}" if parsed.query else "")

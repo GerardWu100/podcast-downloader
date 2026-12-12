@@ -684,8 +684,7 @@ def login_form(request: Request) -> Response:
         "bad_credentials": ("msg-err", "Invalid username or password."),
         "unconfigured": (
             "msg-err",
-            "No valid account. Fix UI_USERNAME and UI_PASSWORD in .env and "
-            "restart.",
+            "No valid account. Fix UI_USERNAME and UI_PASSWORD in .env and restart.",
         ),
         "request": ("msg-err", "Invalid request."),
     }
