@@ -11,10 +11,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..config import DEFAULT_DOWNLOAD_TIMEOUT_SECONDS
+from ..media.live_status import (
+    UNFINISHED_STREAM_MATCH_FILTER,
+    YTDLP_FILTER_REJECTION_MARKER,
+)
 from ..media.urls import is_rumble_url
 from ..media.youtube import is_youtube_url
 from .rumble_fallback import (
     FetchPage,
+    RumbleStreamNotFinishedError,
     fetch_page_impersonating_chrome,
     find_rumble_video,
 )
@@ -32,9 +37,10 @@ ACTIVITY_REASON_MAX_CHARS = 160
 # yt-dlp prefixes fatal messages with this marker. Picking the last one out of
 # stderr gives the actual cause rather than a preceding warning.
 YTDLP_ERROR_PREFIX = "ERROR:"
-# These are yt-dlp's fatal messages for media whose public page exists but whose
-# audio stream has not been released. Cookies cannot make the stream available,
-# so these outcomes should wait for a later run instead of retrying immediately.
+# These are yt-dlp's fatal messages for YouTube media whose public page exists
+# but whose audio stream has not been released. yt-dlp raises them before the
+# live-status filter runs. Cookies cannot make the stream available, so these
+# outcomes wait for a later run instead of retrying immediately.
 UNRELEASED_YOUTUBE_ERROR_MARKERS = (
     "premieres in ",
     "premieres at ",
@@ -164,20 +170,27 @@ class YtDlpAttempt:
             return remaining_lines[-1]
         return f"yt-dlp exited {self.returncode} with no error output"
 
-    def is_unreleased_youtube_content(self) -> bool:
-        """Return whether yt-dlp says a premiere or livestream is not ready.
+    def is_unfinished_stream(self) -> bool:
+        """Return whether yt-dlp says the stream is not finished yet.
+
+        Two signals count: a YouTube "premieres in" or "will begin" error, and
+        the live-status filter skipping a stream that is live now, scheduled,
+        or still being processed. The filter writes its message to standard
+        output and exits 0.
 
         Returns
         -------
         bool
-            ``True`` only for a recognized future-release message. Other
+            ``True`` only for a recognized not-finished signal. Other
             unavailable-video messages remain failures because they may need
             operator attention.
         """
         normalized_error = self.error_line().casefold()
-        return any(
+        if any(
             marker in normalized_error for marker in UNRELEASED_YOUTUBE_ERROR_MARKERS
-        )
+        ):
+            return True
+        return YTDLP_FILTER_REJECTION_MARKER in self.stdout
 
     def blames_the_video(self) -> bool:
         """Return whether the failure looks specific to this video.
@@ -209,12 +222,16 @@ class YtDlpResult:
         MP3 state before the first attempt.
     after_snapshot:
         MP3 state after the final attempt.
+    rumble_stream_not_finished:
+        Whether the Rumble embed page said the stream is live now or not
+        started. The fallback then runs no download.
     """
 
     attempts: list[YtDlpAttempt]
     changed_audio_files: list[Path]
     before_snapshot: AudioSnapshot
     after_snapshot: AudioSnapshot
+    rumble_stream_not_finished: bool = False
 
     @property
     def final(self) -> YtDlpAttempt:
@@ -232,9 +249,9 @@ class YtDlpResult:
         """Return one short line naming the cause, for the browser feed."""
         return shorten_to_one_line(self.final.error_line())
 
-    def is_unreleased_youtube_content(self) -> bool:
-        """Return whether the final outcome is known to be not released yet."""
-        return self.final.is_unreleased_youtube_content()
+    def is_unfinished_stream(self) -> bool:
+        """Return whether the stream is live, scheduled, or still processing."""
+        return self.rumble_stream_not_finished or self.final.is_unfinished_stream()
 
     def failure_blames_the_video(self) -> bool:
         """Return whether the final failure counts toward dropping the video."""
@@ -362,6 +379,11 @@ class YtDlpClient:
     ) -> list[str]:
         """Build one audio-download command with a safe URL separator."""
         command = self._audio_options(work_dir, verbose=verbose)
+        # A stream that is live now would be recorded in real time from the
+        # moment the download starts; a scheduled or just-ended one has no full
+        # recording yet. Skip all three and let a later run fetch the finished
+        # recording.
+        command.extend(["--match-filters", UNFINISHED_STREAM_MATCH_FILTER])
         if is_youtube_url(url):
             command.extend(["--sponsorblock-remove", SPONSORBLOCK_CATEGORIES])
             # Pinning the player client keeps yt-dlp off the API responses whose
@@ -456,9 +478,16 @@ class YtDlpClient:
         Returns ``None`` when the embed page gives no media URL; the failed
         extractor attempt then stays the reported outcome, because its error
         says more than "the fallback found nothing".
+
+        Raises
+        ------
+        RumbleStreamNotFinishedError
+            When the embed page says the stream is live now or not started.
         """
         try:
             video = find_rumble_video(url, self.fetch_page)
+        except RumbleStreamNotFinishedError:
+            raise
         except Exception as exc:  # noqa: BLE001
             # RumbleFallbackError, urllib's OSError, and curl-cffi's own
             # request errors, which this module does not import, all land here.
@@ -566,8 +595,11 @@ class YtDlpClient:
             url,
             first_attempt_cookies,
         )
-        unreleased_youtube_content = attempts[0].is_unreleased_youtube_content()
-        if first_attempt_failed and should_retry and not unreleased_youtube_content:
+        if (
+            first_attempt_failed
+            and should_retry
+            and not attempts[0].is_unfinished_stream()
+        ):
             if first_attempt_cookies is not None:
                 self.logger.info(
                     "Cookie YouTube download failed (%s); "
@@ -598,9 +630,20 @@ class YtDlpClient:
         # Rumble's extractor needs one JSON request that Cloudflare sometimes
         # refuses. The embed page holds the same record, so try it before
         # giving up. It runs after any Rumble failure, since an extractor that
-        # breaks for another reason is just as well served by it.
-        if (attempts[-1].returncode != 0 or not changed_files) and is_rumble_url(url):
-            fallback_attempt = self._run_rumble_fallback(url, work_dir)
+        # breaks for another reason is just as well served by it, but not after
+        # the live-status filter skipped the stream on purpose.
+        rumble_stream_not_finished = False
+        if (
+            (attempts[-1].returncode != 0 or not changed_files)
+            and is_rumble_url(url)
+            and not attempts[-1].is_unfinished_stream()
+        ):
+            try:
+                fallback_attempt = self._run_rumble_fallback(url, work_dir)
+            except RumbleStreamNotFinishedError as exc:
+                self.logger.info("%s: %s: %s", RUMBLE_FALLBACK_LABEL, exc, url)
+                rumble_stream_not_finished = True
+                fallback_attempt = None
             if fallback_attempt is not None:
                 attempts.append(fallback_attempt)
                 after_snapshot = self.snapshot_audio(work_dir)
@@ -614,4 +657,5 @@ class YtDlpClient:
             changed_audio_files=changed_files,
             before_snapshot=before_snapshot,
             after_snapshot=after_snapshot,
+            rumble_stream_not_finished=rumble_stream_not_finished,
         )

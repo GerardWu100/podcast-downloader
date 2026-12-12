@@ -11,6 +11,7 @@ import pytest
 
 from podcast_downloader.downloads.rumble_fallback import (
     RumbleFallbackError,
+    RumbleStreamNotFinishedError,
     find_rumble_video,
 )
 from podcast_downloader.downloads.ytdlp_client import (
@@ -215,5 +216,49 @@ def test_live_or_scheduled_stream_is_not_recorded(live_fields: dict) -> None:
     """The fallback must not record a running or future livestream."""
     fetch, _ = fake_site({EMBED_URL: embed_page({**FULL_RECORD, **live_fields})})
 
-    with pytest.raises(RumbleFallbackError, match="live"):
+    with pytest.raises(RumbleStreamNotFinishedError, match="live"):
         find_rumble_video(EMBED_URL, fetch)
+
+
+def test_live_stream_after_extractor_403_waits_without_download(
+    tmp_path: Path,
+) -> None:
+    """When only the embed page answers, it still tells a live stream apart."""
+    fetch, _ = fake_site({EMBED_URL: embed_page({**FULL_RECORD, "live": 2})})
+    commands: list[list[str]] = []
+    client = make_client(tmp_path, fetch, [1], commands)
+
+    result = client.download(EMBED_URL, tmp_path / "work")
+
+    assert result.is_unfinished_stream() is True
+    assert len(commands) == 1
+    assert result.changed_audio_files == []
+
+
+def test_live_filter_skip_does_not_start_the_fallback(tmp_path: Path) -> None:
+    """yt-dlp already saw the stream is live; the embed page has nothing to add."""
+    fetch, requested = fake_site({EMBED_URL: embed_page(FULL_RECORD)})
+    commands: list[list[str]] = []
+
+    def fake_run(command: list[str], **_: object):
+        commands.append(command)
+        return subprocess.CompletedProcess(
+            command,
+            0,
+            stdout="[download] Live show does not pass filter (...), skipping ..",
+            stderr="",
+        )
+
+    client = YtDlpClient(
+        cookies_file=None,
+        always_use_cookies=False,
+        logger=logging.getLogger("test.rumble"),
+        run_command=fake_run,
+        fetch_page=fetch,
+    )
+
+    result = client.download(PAGE_URL, tmp_path / "work")
+
+    assert result.is_unfinished_stream() is True
+    assert len(commands) == 1
+    assert requested == []

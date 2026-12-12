@@ -506,6 +506,7 @@ const ACTIVITY_KINDS = [
   { test: /^Failed:\s*/i, kind: 'err', label: 'Fail', strip: true },
   { test: /^Waiting for age gate:\s*/i, kind: 'warn', label: 'Wait', strip: true },
   { test: /^Skipped Short:\s*/i, kind: 'warn', label: 'Skip', strip: true },
+  { test: /^Stream not finished:\s*/i, kind: 'warn', label: 'Live', strip: true },
   { test: /^No videos listed:\s*/i, kind: 'warn', label: 'Empty', strip: true },
   { test: /^Needs attention:\s*/i, kind: 'err', label: 'Alert', strip: true },
   { test: /^(Playlist |Source )?Run started:/i, kind: 'info', label: 'Run', boundary: 'start' },

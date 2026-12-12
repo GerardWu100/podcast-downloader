@@ -55,7 +55,7 @@ def test_youtube_download_retries_with_cookies_and_reports_changed_audio(
     assert "--sponsorblock-remove" in commands[1]
 
 
-def test_unreleased_youtube_premiere_does_not_retry_with_cookies(
+def test_youtube_premiere_is_unfinished_and_does_not_retry_with_cookies(
     tmp_path: Path,
 ) -> None:
     """Cookies cannot make a scheduled stream available before its release."""
@@ -85,7 +85,7 @@ def test_unreleased_youtube_premiere_does_not_retry_with_cookies(
         tmp_path / "work",
     )
 
-    assert result.is_unreleased_youtube_content() is True
+    assert result.is_unfinished_stream() is True
     assert len(commands) == 1
 
 
@@ -316,3 +316,74 @@ def test_activity_reason_stays_one_bounded_line(tmp_path: Path) -> None:
 
     assert "\n" not in reason
     assert len(reason) <= ACTIVITY_REASON_MAX_CHARS
+
+
+LIVE_FILTER_SKIP_STDOUT = (
+    "[youtube] Extracting URL: https://www.youtube.com/watch?v=abc123\n"
+    "[download] Some stream does not pass filter (live_status!=?is_live & "
+    "live_status!=?is_upcoming & live_status!=?post_live), skipping ..\n"
+)
+
+
+def test_every_download_rejects_unfinished_live_statuses(tmp_path: Path) -> None:
+    """YouTube and other sites both carry the live-status filter."""
+    client = YtDlpClient(
+        cookies_file=None,
+        always_use_cookies=False,
+        logger=logging.getLogger("test.ytdlp"),
+    )
+
+    for url in (
+        "https://www.youtube.com/watch?v=abc123",
+        "https://rumble.com/v7jk1vo-episode.html",
+    ):
+        command = client.build_download_command(url, tmp_path, None)
+        live_filter = command[command.index("--match-filters") + 1]
+        for status in ("is_live", "is_upcoming", "post_live"):
+            assert f"live_status!=?{status}" in live_filter
+        assert "was_live" not in live_filter
+        assert command.index("--match-filters") < command.index("--")
+
+
+def test_live_youtube_stream_is_unfinished_and_not_retried(tmp_path: Path) -> None:
+    """A filter skip exits 0 with no file; it is a wait, not a failure to retry."""
+    commands: list[list[str]] = []
+
+    def fake_run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        commands.append(command)
+        return subprocess.CompletedProcess(
+            command, 0, stdout=LIVE_FILTER_SKIP_STDOUT, stderr=""
+        )
+
+    client = YtDlpClient(
+        cookies_file=tmp_path / "cookies.txt",
+        always_use_cookies=True,
+        logger=logging.getLogger("test.ytdlp"),
+        run_command=fake_run,
+    )
+
+    result = client.download("https://www.youtube.com/watch?v=abc123", tmp_path / "w")
+
+    assert result.is_unfinished_stream() is True
+    assert result.changed_audio_files == []
+    assert len(commands) == 1
+
+
+def test_finished_stream_download_is_not_unfinished(tmp_path: Path) -> None:
+    """An ordinary success never reads as an unfinished stream."""
+    work_dir = tmp_path / "work"
+
+    def fake_run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        (work_dir / "channel - stream [abc123].mp3").write_text("a", encoding="utf-8")
+        return subprocess.CompletedProcess(command, 0, stdout="done", stderr="")
+
+    client = YtDlpClient(
+        cookies_file=None,
+        always_use_cookies=False,
+        logger=logging.getLogger("test.ytdlp"),
+        run_command=fake_run,
+    )
+
+    result = client.download("https://www.youtube.com/watch?v=abc123", work_dir)
+
+    assert result.is_unfinished_stream() is False

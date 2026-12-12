@@ -22,6 +22,7 @@
 
 ## Gotchas
 
+- 2026-12-12: yt-dlp's `--match-filters` skip exits 0 with "does not pass filter" on stdout and no file, so it must be checked before the exit status and before the Rumble fallback. A YouTube upcoming stream and a Rumble stream with no formats raise an error before the filter runs; the premiere markers and the embed page's `live` code catch those.
 - 2026-10-31: Keep yt-dlp `--output` a bare filename template; with an absolute template yt-dlp ignores `--paths`. Put folders in `--paths home:` and `--paths temp:`.
 - 2026-08-23: Rumble's Cloudflare returns 403 to plain requests. It needs `--impersonate chrome`, nightly yt-dlp, and the `curl-cffi` extra.
 - 2026-12-09: Even with impersonation, the server got 403 on yt-dlp's `embedJS/u3` JSON request while pages loaded (not reproducible from a home Mac). The embed page holds the same record as `p.f["<id>"]={...}`, a JavaScript literal whose tail (`loaded:v()`) is not JSON, and its `ua` map nests formats under height keys. `downloads/rumble_fallback.py` handles both.

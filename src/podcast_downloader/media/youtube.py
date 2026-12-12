@@ -11,6 +11,7 @@ from typing import NamedTuple
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse, urlunparse
 
+from .live_status import is_unfinished_live_status
 from .urls import is_supported_media_url, normalized_hostname
 
 YTDLP_MISSING_VALUE_PLACEHOLDERS = {"", "NA", "N/A", "None", "none", "null"}
@@ -568,7 +569,7 @@ def _build_expansion_command(
         "--sleep-requests",
         "0.5",
         "--print",
-        "%(url)s\t%(timestamp)s\t%(upload_date)s",
+        "%(url)s\t%(timestamp)s\t%(upload_date)s\t%(live_status)s",
     ]
 
     if cookies_file:
@@ -581,13 +582,23 @@ def _build_expansion_command(
     return command
 
 
-def _split_expanded_entry(entry: str) -> tuple[str, str, str]:
+class ExpandedEntry(NamedTuple):
+    """One listed video from a channel or playlist.
+
+    Each field is yt-dlp's raw text, and ``NA`` when yt-dlp has no value.
+    Example line: ``https://www.youtube.com/watch?v=abc\t1765500000\t20251212\twas_live``.
+    """
+
+    video_url: str
+    timestamp_raw: str
+    upload_date: str
+    live_status: str
+
+
+def _split_expanded_entry(entry: str) -> ExpandedEntry:
     """Split one tab-delimited ``yt-dlp`` metadata line into useful fields."""
-    parts = entry.split("\t")
-    video_url = parts[0]
-    timestamp_raw = parts[1] if len(parts) > 1 else ""
-    upload_date = parts[2] if len(parts) > 2 else ""
-    return video_url, timestamp_raw, upload_date
+    parts = entry.split("\t") + [""] * 3
+    return ExpandedEntry(*parts[:4])
 
 
 def _filter_channel_entries(
@@ -600,18 +611,28 @@ def _filter_channel_entries(
 
     Unknown ages are allowed because ``yt-dlp`` metadata can be incomplete. A
     known too-new upload is skipped so SponsorBlock has time to collect
-    matching segments before the downloader processes it.
+    matching segments before the downloader processes it. A stream that is
+    live now, scheduled, or still processing is skipped too, so it does not
+    take one of the ``channel_count`` places; a later run lists it again once
+    it has finished.
     """
     video_urls: list[str] = []
     shorts_count = 0
+    unfinished_stream_count = 0
     too_new_count = 0
     unknown_age_count = 0
 
     for entry in entries:
-        video_url, timestamp_raw, upload_date = _split_expanded_entry(entry)
+        video_url, timestamp_raw, upload_date, live_status = _split_expanded_entry(
+            entry
+        )
 
         if is_youtube_short_url(video_url):
             shorts_count += 1
+            continue
+
+        if is_unfinished_live_status(live_status):
+            unfinished_stream_count += 1
             continue
 
         age_check = is_old_enough(
@@ -631,6 +652,11 @@ def _filter_channel_entries(
 
     if shorts_count > 0:
         logger.info("Filtered out %s shorts", shorts_count)
+    if unfinished_stream_count > 0:
+        logger.info(
+            "Skipped %s streams that are live, scheduled, or still processing",
+            unfinished_stream_count,
+        )
     if too_new_count > 0:
         logger.info(
             "Filtered out %s videos newer than %s hours",
@@ -688,7 +714,7 @@ def _expand_channel_or_playlist_once(
     all_entries = [
         entry
         for entry in raw_entries
-        if is_supported_media_url(_split_expanded_entry(entry)[0])
+        if is_supported_media_url(_split_expanded_entry(entry).video_url)
     ]
     logger.info("Fetched %s usable entries from channel/playlist", len(all_entries))
     if not all_entries:
@@ -706,7 +732,7 @@ def _expand_channel_or_playlist_once(
     # Keep playlist order and ignore the extra fields used for age checks. Slice
     # defensively in case an extractor ignores `--playlist-end`.
     playlist_entries = all_entries if full_playlist else all_entries[:channel_count]
-    video_urls = [_split_expanded_entry(entry)[0] for entry in playlist_entries]
+    video_urls = [_split_expanded_entry(entry).video_url for entry in playlist_entries]
     logger.info("Found %s videos", len(video_urls))
     return video_urls
 

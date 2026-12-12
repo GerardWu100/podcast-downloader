@@ -257,6 +257,41 @@ def test_date_only_age_check_respects_configured_hour_threshold(monkeypatch) -> 
     assert age_ok is False
 
 
+def test_channel_expansion_skips_unfinished_streams(monkeypatch) -> None:
+    """Live, scheduled, and processing streams do not take a channel place."""
+    captured_command: list[str] = []
+
+    def fake_run(command: list[str], *args, **kwargs):
+        captured_command.extend(command)
+        stdout = "\n".join(
+            [
+                "https://www.youtube.com/watch?v=upcoming1\tNA\tNA\tis_upcoming",
+                "https://www.youtube.com/watch?v=livenow01\tNA\tNA\tis_live",
+                "https://www.youtube.com/watch?v=processing\tNA\tNA\tpost_live",
+                "https://www.youtube.com/watch?v=finished1\tNA\t20260501\twas_live",
+                "https://www.youtube.com/watch?v=finished2\tNA\t20260430\tNA",
+                "https://www.youtube.com/watch?v=finished3\tNA\t20260429\twas_live",
+            ]
+        )
+        return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
+
+    monkeypatch.setattr(youtube.subprocess, "run", fake_run)
+
+    video_urls = expand_channel_or_playlist(
+        "https://www.youtube.com/@example/streams",
+        channel_count=2,
+        min_channel_video_age_hours=24,
+        logger=logging.getLogger("test"),
+    )
+
+    assert video_urls == [
+        "https://www.youtube.com/watch?v=finished1",
+        "https://www.youtube.com/watch?v=finished2",
+    ]
+    printed_fields = captured_command[captured_command.index("--print") + 1]
+    assert printed_fields.endswith("%(live_status)s")
+
+
 def test_playlist_expansion_limits_ytdlp_fetch_to_channel_count(monkeypatch) -> None:
     """Playlist expansion should fetch only the configured latest entries."""
     playlist_url = "https://www.youtube.com/playlist?list=PL123"

@@ -46,6 +46,10 @@ class RumbleFallbackError(Exception):
     """The embed page did not give a usable media URL."""
 
 
+class RumbleStreamNotFinishedError(RumbleFallbackError):
+    """The embed page says the stream is live now or has not started."""
+
+
 @dataclass(frozen=True)
 class RumbleVideo:
     """What the fallback found for one Rumble video.
@@ -182,17 +186,19 @@ def build_info(record: dict[str, Any], embed_id: str, page_url: str) -> dict:
 
     Raises
     ------
+    RumbleStreamNotFinishedError
+        When the stream is live or not started. The caller leaves it for a
+        later run.
     RumbleFallbackError
-        When the stream is live or not started, or when neither the audio file
-        nor the HLS playlist is present.
+        When neither the audio file nor the HLS playlist is present.
     """
     # A live or scheduled stream would be recorded in real time, or not at
-    # all; leave it to the extractor and a later run.
+    # all; a later run downloads the finished recording.
     live_code = record.get("live")
     if live_code == RUMBLE_LIVE_NOW or (
         live_code == RUMBLE_LIVE_SCHEDULED and record.get("livestream_has_dvr")
     ):
-        raise RumbleFallbackError("the stream is live or has not started")
+        raise RumbleStreamNotFinishedError("the stream is live or has not started")
 
     # Of the record's ``ua`` formats, a podcast needs the audio-only AAC file;
     # the HLS master playlist also carries the audio track and is the backup.

@@ -72,6 +72,9 @@ INVALID_FOLDER_CHARACTER_PATTERN = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 # Keep three older five-megabyte log files so diagnostics do not grow forever.
 LOG_FILE_MAX_BYTES = 5 * 1024 * 1024
 LOG_FILE_BACKUP_COUNT = 3
+# Activity-feed prefix for a stream skipped because it is not finished. The
+# queue page's ACTIVITY_KINDS list labels lines that start with it.
+STREAM_NOT_FINISHED_EVENT_PREFIX = "Stream not finished: "
 
 
 @dataclass(frozen=True)
@@ -951,8 +954,8 @@ class PodcastDownloadService:
         """Download one concrete URL and update queue/archive state.
 
         Returns ``True`` for success, ``False`` for failure, and ``None`` when
-        an upcoming premiere or livestream should remain queued without being
-        counted or reported as a failure.
+        a premiere or livestream that is not finished should wait for a later
+        run without being counted or reported as a failure.
         """
         normalized_url = normalize_youtube_url(video_url)
         target_final_output_dir = final_output_dir or (
@@ -1007,8 +1010,10 @@ class PodcastDownloadService:
     ) -> tuple[str, bool | None]:
         """Run the external download after history checks are settled.
 
-        A ``None`` result is a neutral deferral: the page exists, but YouTube
-        has not released its audio stream yet. ``use_archive`` tells a channel
+        A ``None`` result is a neutral deferral: the page exists, but the
+        stream is live now, scheduled, or still being processed, so no full
+        recording exists yet. The URL is not archived, so a later run tries it
+        again. ``use_archive`` tells a channel
         or playlist video from a direct queue entry, which decides how a video
         is dropped after repeated failures.
         """
@@ -1046,14 +1051,19 @@ class PodcastDownloadService:
             self._finalize_intermediate_cleanup(work_dir)
             return video_url, False
 
+        # Checked before the exit status: the live-status filter skips a
+        # stream with exit status 0 and no file.
+        if execution.is_unfinished_stream():
+            self.logger.info(
+                "Stream not finished (live, scheduled, or still processing); "
+                "leaving it for a later run: %s",
+                video_url,
+            )
+            self._record_activity(f"{STREAM_NOT_FINISHED_EVENT_PREFIX}{video_url}")
+            self._finalize_intermediate_cleanup(work_dir)
+            return video_url, None
+
         if execution.final.returncode != 0:
-            if execution.is_unreleased_youtube_content():
-                self.logger.info(
-                    "Not released yet; leaving queued for a later run: %s",
-                    video_url,
-                )
-                self._finalize_intermediate_cleanup(work_dir)
-                return video_url, None
             self.logger.error("Failed: %s", video_url)
             self.logger.error("yt-dlp report:\n%s", execution.diagnostic_report())
             reason = execution.activity_reason()
@@ -1244,7 +1254,7 @@ class PodcastDownloadService:
         -------
         tuple[int, int]
             ``(successful, failed)``. Archived items count as successful;
-            deferred premieres and dropped videos count as neither.
+            deferred unfinished streams and dropped videos count as neither.
         """
         uses_archive = any(target.use_archive for target in download_targets)
         archived_urls = self.archive_store.load() if uses_archive else set()

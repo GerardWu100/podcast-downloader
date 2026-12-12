@@ -2485,7 +2485,7 @@ def test_failure_pushes_a_notification_with_the_cause(tmp_path, monkeypatch) -> 
     assert "403" in sent_reason
 
 
-def test_unreleased_youtube_premiere_stays_queued_without_failure_report(
+def test_youtube_premiere_stays_queued_without_failure_report(
     tmp_path,
     monkeypatch,
 ) -> None:
@@ -2527,6 +2527,49 @@ def test_unreleased_youtube_premiere_stays_queued_without_failure_report(
     assert not activity_file.exists() or "Failed:" not in activity_file.read_text(
         encoding="utf-8"
     )
+
+
+def test_live_stream_stays_queued_and_is_shown_as_not_finished(
+    tmp_path,
+    monkeypatch,
+) -> None:
+    """A stream that is live now waits for a later run without a failure."""
+    from podcast_downloader.notifications.apprise_client import AppriseSettings
+
+    video_url = "https://rumble.com/v7jk1vo-live-show.html"
+    urls_file = tmp_path / "urls.txt"
+    urls_file.write_text(f"{video_url}\n", encoding="utf-8")
+    notifier = RecordingNotifier(
+        AppriseSettings(enabled=True, server_url="http://apprise.test/notify/key")
+    )
+    downloader = PodcastDownloadService(
+        urls_file=urls_file,
+        downloads_dir=tmp_path / "downloads",
+        log_file=tmp_path / "download.log",
+        downloaded_urls_file=tmp_path / "downloaded_urls.txt",
+        notifier=notifier,
+    )
+
+    def fake_run(command: list[str], *args, **kwargs):
+        return subprocess.CompletedProcess(
+            command,
+            0,
+            stdout="[download] Live show does not pass filter (...), skipping ..",
+            stderr="",
+        )
+
+    monkeypatch.setattr(downloads_service_module.subprocess, "run", fake_run)
+
+    successful, failed = downloader.download_single_queue_url(video_url)
+
+    assert (successful, failed) == (0, 0)
+    assert downloader.queue_store.read_urls() == [video_url]
+    assert downloader.archive_store.load() == set()
+    assert downloader.failed_download_store.load() == {}
+    assert notifier.sent == []
+    activity = (tmp_path / "activity.log").read_text(encoding="utf-8")
+    assert f"Stream not finished: {video_url}" in activity
+    assert "Failed:" not in activity
 
 
 def test_unconfigured_notifier_is_never_called(tmp_path, monkeypatch) -> None:

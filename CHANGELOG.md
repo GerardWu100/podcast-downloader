@@ -4,6 +4,12 @@ One version covers the server, the Docker image, and the browser extension.
 
 ## Unreleased
 
+- Livestreams on YouTube and Rumble download only after they finish. A run
+  that finds a stream live now, scheduled, or still being processed skips it
+  and leaves it for a later run, so no episode is a partial recording. The
+  activity feed shows such a skip as **Live** (`Stream not finished: <url>`);
+  it is not a failure and sends no alert. On a channel's `/streams` tab, those
+  streams no longer take one of the `channel_count` places.
 - `docker-compose.example.yml` joins the `single` network as `external: true`,
   so Compose no longer warns on every start when another project created it.
   On a new server, create it once with `docker network create single`.

@@ -92,6 +92,7 @@ so SponsorBlock can mark the sponsors, unless `skip_age_check` is true.
 | `Downloaded:` | An MP3 is in the library; the text is the file name |
 | `Failed:` | That video did not download; the reason follows the URL |
 | `Waiting for age gate:` | Too new; it downloads on a later run |
+| `Stream not finished:` | A livestream that is live, scheduled, or still processing; it downloads on a later run once finished |
 | `Skipped Short:` | A YouTube Short, skipped on purpose |
 | `Needs attention:` | Something the user must fix, such as YouTube blocking the server |
 | `Deleted expired MP3:` | Retention removed an old episode |

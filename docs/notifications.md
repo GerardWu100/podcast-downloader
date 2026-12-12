@@ -86,9 +86,10 @@ Its reason is the same one-line cause written to `activity.log`. The full
 
 Successful downloads send nothing.
 
-Upcoming YouTube premieres and livestreams also send nothing. Their public
-pages exist before their audio streams do, so the downloader leaves those URLs
-queued and tries them again on a later run.
+Premieres and livestreams that are not finished also send nothing: streams
+that are scheduled, live now, or just ended and still being processed, on
+YouTube or Rumble. The downloader leaves those URLs for a later run, which
+downloads the full recording.
 
 ## Understand a failed test
 

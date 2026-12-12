@@ -67,7 +67,14 @@ same way from the form and the API.
    age is known.
    A row-level playlist run applies the same age test to its recent entries.
    A row-level direct-video run deliberately skips this test.
+   Channel results also skip streams whose `live_status` is `is_live`,
+   `is_upcoming`, or `post_live`, so they do not take a `channel_count` place.
 6. Download the selected items as audio. Use SponsorBlock only for YouTube.
+   Every download carries a `--match-filters` rule that skips the same three
+   live statuses (`media/live_status.py`). yt-dlp then exits 0 with "does not
+   pass filter" and no file; the downloader treats that, a YouTube "premieres
+   in" or "will begin" error, and a Rumble embed page that says live as "not
+   finished": no failure, no archive entry, and a later run tries again.
 7. For exact Rumble hosts, use Chrome request impersonation through
    `curl-cffi` so Cloudflare accepts the requests. If a Rumble download fails,
    read the video record from the embed page and download from it with

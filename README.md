@@ -225,6 +225,7 @@ list the sources, read recent activity, start a run, and check health.
 |---|---|
 | Downloads fail with `HTTP 403` or "Sign in to confirm you're not a bot" | YouTube is blocking the server. Export cookies from a browser where you are signed in to YouTube (`yt-dlp --cookies-from-browser chrome --cookies cookies.txt`) and upload the file on the Settings page. |
 | The Settings page says cookies expire soon | Export and upload fresh cookies the same way. |
+| A livestream shows **Live** | Normal. The stream was still live, scheduled, or being processed. A later run downloads it once it has finished. For a YouTube channel's live streams, add its `/streams` URL, such as `https://www.youtube.com/@name/streams`. |
 | A new video shows **Wait** | Normal. A new video waits a day so SponsorBlock can mark the sponsors. To skip the wait for one video, tick **Run now** when you add it. |
 | The container keeps restarting | Run `docker logs podcast-downloader`. A bad `config.toml` line is named in the last lines. |
 | The MP3 files belong to root or another user | Set `HOST_UID` and `HOST_GID` (see *Before you start*) and restart. |
