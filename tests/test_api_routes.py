@@ -633,6 +633,7 @@ def test_queue_lists_the_saved_sources(tmp_path: Path) -> None:
                 "author": None,
                 "kind": "video",
                 "feed": None,
+                "paused": False,
             }
         ]
     }

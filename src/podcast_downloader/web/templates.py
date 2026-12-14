@@ -512,6 +512,8 @@ const ACTIVITY_KINDS = [
   { test: /^(Playlist |Source )?Run started:/i, kind: 'info', label: 'Run', boundary: 'start' },
   { test: /^(Playlist |Source )?Run finished:/i, kind: 'info', label: 'Run', boundary: 'end' },
   { test: / URL has been deleted$/i, kind: 'dim', label: 'Delete' },
+  { test: / URL has been paused$/i, kind: 'dim', label: 'Pause' },
+  { test: / URL has been resumed$/i, kind: 'dim', label: 'Resume' },
   { test: /^Deleted expired MP3:\s*/i, kind: 'dim', label: 'Keep', strip: true },
   { test: /^Retention cleanup/i, kind: 'dim', label: 'Keep' },
 ];
@@ -847,7 +849,8 @@ def render_help_page(
         <li><strong>Add:</strong> paste a YouTube or Rumble channel, a YouTube playlist, or a direct video URL. A channel link follows its videos; its live tab (<code>/streams</code> on YouTube, <code>/livestreams</code> on Rumble) follows its lives. Add both to follow both. Channels and playlists stay in the queue and are checked again on every run; a direct video leaves the queue once it downloads.</li>
         <li><strong>Run now</strong> (the checkbox beside the box): skip the waiting period for the direct video you are adding, or download the playlist you are adding in full instead of only its most recent videos.</li>
         <li><strong>Run queue now</strong> (the button on the status line): check every source in the queue right away, the same work the automatic run does. It does not change when the next automatic run happens.</li>
-        <li><strong>Remove:</strong> stop watching a queued URL. Audio already downloaded is kept.</li>
+        <li><strong>Pause:</strong> stop checking a source but keep it. It moves to the <strong>Paused</strong> list under the queue; <strong>Resume</strong> puts it back where it was, in the same folder. Old episodes of a paused channel still expire after the retention period.</li>
+        <li><strong>Delete:</strong> stop watching a source for good. Audio already downloaded is kept.</li>
         <li><strong>Settings:</strong> replace the YouTube cookie file and set where failures are reported.</li>
       </ul>
 
@@ -1339,6 +1342,7 @@ def render_queue_page(
     next_run: str,
     msg_html: str,
     queue_html: str,
+    paused_html: str,
     safe_token: str,
     show_logout: bool,
     script_nonce: str,
@@ -1377,6 +1381,7 @@ def render_queue_page(
     .q-actions {{ display:flex; gap:6px; flex-shrink:0; }}
     .q-actions form {{ margin:0; }}
     .btn-run-source,
+    .btn-pause,
     .btn-remove {{
       padding:5px 10px; font-size:.75rem; font-weight:600; background:var(--surface);
       border:1px solid var(--border-strong); border-radius:6px; cursor:pointer;
@@ -1384,9 +1389,17 @@ def render_queue_page(
     }}
     .btn-run-source {{ color:var(--accent); }}
     .btn-run-source:hover {{ background:var(--accent-soft); border-color:var(--accent-border); }}
+    .btn-pause {{ color:var(--text); }}
+    .btn-pause:hover {{ background:var(--accent-soft); border-color:var(--accent-border); }}
     .btn-remove {{ color:var(--danger); border-color:var(--danger-border); }}
     .btn-remove:hover {{ background:var(--danger-bg); border-color:var(--danger-border); color:var(--danger-hov); }}
     .empty {{ font-size:.85rem; color:var(--muted); font-style:italic; }}
+    /* Paused sources sit under the active ones, dimmed, so they are easy to
+       find again but never mistaken for sources that still download. */
+    .paused-head {{ margin-top:16px; padding-top:12px; border-top:1px solid var(--border); }}
+    .q-item--paused .q-name,
+    .q-item--paused .q-author {{ color:var(--muted); }}
+    .q-item--paused .q-dot {{ background:var(--muted); }}
     .brand p {{ margin-top:3px; font-size:.8rem; }}
     /* One quiet line inside the card rather than a full-width panel: the last
        episode name and the last update time are worth glancing at, not worth a
@@ -1468,6 +1481,7 @@ def render_queue_page(
         <span class="badge">{count}</span>
       </div>
       {queue_html}
+      {paused_html}
     </div>
 
     <div class="card">

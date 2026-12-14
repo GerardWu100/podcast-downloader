@@ -224,9 +224,16 @@ BASE=http://192.168.1.20:6847
 
 curl "$BASE/api/ping"                      # app name, version, login_required
 curl "$BASE/api/health"                    # 200 on schedule, 503 when runs stopped
-curl "$BASE/api/queue"                     # {"sources": [{"url", "name", "author", "kind"}, ...]}
+curl "$BASE/api/queue"                     # {"sources": [{"url", "name", "author", "kind", "feed", "paused"}, ...]}
 curl "$BASE/api/activity?lines=50"         # {"lines": [...]}, oldest first, 1-500 lines
 curl -X POST "$BASE/api/run"               # 202 started, 409 already running
+
+curl -X POST "$BASE/api/pause" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://www.youtube.com/@example"}'   # 200 paused, 404 no active source
+curl -X POST "$BASE/api/resume" \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://www.youtube.com/@example"}'   # 200 resumed, 404 no paused source
 
 curl -X POST "$BASE/api/add-url" \
   -H "Content-Type: application/json" \

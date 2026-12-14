@@ -72,7 +72,7 @@ from .account_auth import (
     is_banned,
 )
 from .auth import client_ip, request_is_secure, security_headers
-from .queue_actions import add_url_to_queue
+from .queue_actions import add_url_to_queue, set_source_paused
 from .source_names import fallback_source_label, source_kind_label
 from .templates import (
     render_help_page,
@@ -801,6 +801,15 @@ _MSG_DISPLAY: dict[str, tuple[str, str]] = {
     "duplicate": ("msg-warn", "This source is already in the queue."),
     "downloaded": ("msg-warn", "This source has already been downloaded."),
     "notfound": ("msg-warn", "That source is no longer in the queue."),
+    "paused": (
+        "msg-ok",
+        "Source paused. It stays in the Paused list until you resume it.",
+    ),
+    "resumed": ("msg-ok", "Source resumed. The next run checks it again."),
+    "paused_source": (
+        "msg-warn",
+        "This source is already in the queue, paused. Resume it in the Paused list.",
+    ),
     "invalid": ("msg-err", "Invalid URL. Enter an http(s) media URL."),
     "error": ("msg-err", "Could not add that source."),
     "cookies_updated": ("msg-ok", "YouTube access file updated."),
@@ -829,6 +838,54 @@ _MSG_DISPLAY: dict[str, tuple[str, str]] = {
     ),
     "retention_error": ("msg-err", "Could not save the retention setting."),
 }
+
+
+def _source_row_html(
+    url: str,
+    source_name: SourceName | None,
+    safe_token: str,
+    *,
+    actions: tuple[tuple[str, str, str], ...],
+    paused: bool = False,
+) -> str:
+    """Return one source row: its name, its kind, and one form per action.
+
+    Parameters
+    ----------
+    url:
+        Normalized source URL.
+    source_name:
+        Looked-up channel, playlist, or video name; ``None`` shows a label
+        made from the URL until the lookup finishes.
+    safe_token:
+        HTML-escaped CSRF token for the row's forms.
+    actions:
+        ``(form action path, button class, button text)`` per button, in
+        display order.
+    paused:
+        True to draw the row dimmed, as a paused source.
+    """
+    safe_url = html.escape(url)
+    label = source_name.name if source_name else fallback_source_label(url)
+    buttons = "".join(
+        f'<form method="post" action="{action}">'
+        f'<input type="hidden" name="csrf_token" value="{safe_token}" />'
+        f'<input type="hidden" name="url" value="{safe_url}" />'
+        f'<button type="submit" class="{button_class}">{text}</button>'
+        f"</form>"
+        for action, button_class, text in actions
+    )
+    row_class = "q-item q-item--paused" if paused else "q-item"
+    return (
+        f'<li class="{row_class}"><span class="q-dot"></span>'
+        f'<div class="q-main">'
+        f'<a class="q-name" href="{safe_url}" title="{safe_url}"'
+        f' target="_blank" rel="noopener noreferrer">{html.escape(label)}</a>'
+        f"{_author_html(source_name)}"
+        f'<span class="q-kind">{source_kind_label(url)}</span>'
+        f"</div>"
+        f'<div class="q-actions">{buttons}</div></li>'
+    )
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -882,38 +939,52 @@ def queue_page(request: Request, msg: str = "") -> HTMLResponse:
         </div>
         """
 
-    queue_urls = _queue_store(request).load_normalized_urls()
-    source_names = _source_names(request, queue_urls)
+    queue_store = _queue_store(request)
+    queue_urls = queue_store.load_normalized_urls()
+    paused_urls = queue_store.load_paused_urls()
+    source_names = _source_names(request, queue_urls + paused_urls)
 
     if queue_urls:
-        # Each row: the channel, playlist, or video name (the URL itself until
-        # the name is known) linking to the source, and what kind it is.
         items = "".join(
-            f'<li class="q-item"><span class="q-dot"></span>'
-            f'<div class="q-main">'
-            f'<a class="q-name" href="{html.escape(url)}" title="{html.escape(url)}"'
-            f' target="_blank" rel="noopener noreferrer">'
-            f"{html.escape(source_names[url].name if url in source_names else fallback_source_label(url))}</a>"
-            f"{_author_html(source_names.get(url))}"
-            f'<span class="q-kind">{source_kind_label(url)}</span>'
-            f"</div>"
-            f'<div class="q-actions">'
-            f'<form method="post" action="/run-source">'
-            f'<input type="hidden" name="csrf_token" value="{safe_token}" />'
-            f'<input type="hidden" name="url" value="{safe_url}" />'
-            f'<button type="submit" class="btn-run-source">Run now</button>'
-            f"</form>"
-            f'<form method="post" action="/remove-url">'
-            f'<input type="hidden" name="csrf_token" value="{safe_token}" />'
-            f'<input type="hidden" name="url" value="{safe_url}" />'
-            f'<button type="submit" class="btn-remove">Delete</button>'
-            f"</form></div></li>"
+            _source_row_html(
+                url,
+                source_names.get(url),
+                safe_token,
+                actions=(
+                    ("/run-source", "btn-run-source", "Run now"),
+                    ("/pause-url", "btn-pause", "Pause"),
+                    ("/remove-url", "btn-remove", "Delete"),
+                ),
+            )
             for url in queue_urls
-            for safe_url in (html.escape(url),)
         )
         queue_html = f'<ul class="q-list">{items}</ul>'
+    elif paused_urls:
+        queue_html = '<p class="empty">Every source is paused.</p>'
     else:
         queue_html = '<p class="empty">No sources are being monitored.</p>'
+
+    paused_html = ""
+    if paused_urls:
+        paused_items = "".join(
+            _source_row_html(
+                url,
+                source_names.get(url),
+                safe_token,
+                actions=(
+                    ("/resume-url", "btn-run-source", "Resume"),
+                    ("/remove-url", "btn-remove", "Delete"),
+                ),
+                paused=True,
+            )
+            for url in paused_urls
+        )
+        paused_html = (
+            '<div class="card-row paused-head">'
+            '<span class="card-label" style="margin:0">Paused</span>'
+            f'<span class="badge">{len(paused_urls)}</span></div>'
+            f'<ul class="q-list">{paused_items}</ul>'
+        )
 
     count = len(queue_urls)
     activity_store = _activity_store(request)
@@ -929,6 +1000,7 @@ def queue_page(request: Request, msg: str = "") -> HTMLResponse:
         next_run=next_run,
         msg_html=msg_html,
         queue_html=queue_html,
+        paused_html=paused_html,
         safe_token=safe_token,
         show_logout=_login_is_required(),
         script_nonce=script_nonce,
@@ -1442,6 +1514,53 @@ def remove_url_form(
         # not turn that completed action into a misleading browser error.
         _logger.warning("Could not record deleted source in activity log: %s", exc)
     return RedirectResponse(url="/?msg=removed", status_code=303)
+
+
+def _pause_or_resume(
+    request: Request, url: str, csrf_token: str, *, pause: bool
+) -> RedirectResponse:
+    """Pause or resume one source from a queue-page form."""
+    redirect = _require_login(request)
+    if redirect:
+        return redirect
+
+    if not _verify_csrf_token(request, csrf_token):
+        raise HTTPException(status_code=403, detail="Invalid CSRF token")
+
+    if not is_supported_media_url(url):
+        return RedirectResponse(url="/?msg=invalid", status_code=303)
+
+    changed = set_source_paused(
+        url,
+        pause=pause,
+        queue_store=_queue_store(request),
+        activity_store=_activity_store(request),
+    )
+    if not changed:
+        return RedirectResponse(url="/?msg=notfound", status_code=303)
+    return RedirectResponse(
+        url=f"/?msg={'paused' if pause else 'resumed'}", status_code=303
+    )
+
+
+@router.post("/pause-url")
+def pause_url_form(
+    request: Request,
+    url: str = Form(...),
+    csrf_token: str = Form(...),
+) -> RedirectResponse:
+    """Stop downloading one source without deleting it."""
+    return _pause_or_resume(request, url, csrf_token, pause=True)
+
+
+@router.post("/resume-url")
+def resume_url_form(
+    request: Request,
+    url: str = Form(...),
+    csrf_token: str = Form(...),
+) -> RedirectResponse:
+    """Put one paused source back into the runs."""
+    return _pause_or_resume(request, url, csrf_token, pause=False)
 
 
 @router.post("/run-source")

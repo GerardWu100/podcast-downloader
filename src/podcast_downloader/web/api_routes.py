@@ -57,7 +57,7 @@ from ..trigger import DownloadTrigger
 from ..version import APP_VERSION
 from .account_auth import CredentialCheck, check_credentials
 from .auth import client_ip
-from .queue_actions import AddUrlOutcome, add_url_to_queue
+from .queue_actions import AddUrlOutcome, add_url_to_queue, set_source_paused
 
 _logger = logging.getLogger("web.api_routes")
 _Dependency = TypeVar("_Dependency")
@@ -98,6 +98,7 @@ REFUSAL_STATUS: dict[CredentialCheck, tuple[int, str]] = {
 OUTCOME_MESSAGES: dict[AddUrlOutcome, str] = {
     AddUrlOutcome.ADDED: "Added to the queue.",
     AddUrlOutcome.DUPLICATE: "Already in the queue.",
+    AddUrlOutcome.PAUSED: "Already in the queue, paused. Resume it on the web page.",
     AddUrlOutcome.ALREADY_DOWNLOADED: "Already downloaded.",
     AddUrlOutcome.INVALID: "Not a supported media URL.",
 }
@@ -341,8 +342,10 @@ def list_queue(request: Request) -> JSONResponse:
     Returns
     -------
     JSONResponse
-        ``{"sources": [{"url", "name", "author", "kind", "feed"}, ...]}`` in queue
-        order. ``kind`` is ``channel``, ``playlist``, or ``video``; ``feed`` is
+        ``{"sources": [{"url", "name", "author", "kind", "feed", "paused"},
+        ...]}``, active sources in queue order, then paused ones. ``paused`` is
+        true for a source that runs skip until it is resumed. ``kind`` is
+        ``channel``, ``playlist``, or ``video``; ``feed`` is
         ``videos`` or ``lives`` for a channel and ``null`` otherwise. ``name`` is
         the channel, playlist, or video name and ``author`` the channel behind
         a playlist or video; both are ``null`` until the background lookup has
@@ -350,11 +353,13 @@ def list_queue(request: Request) -> JSONResponse:
     """
     _require_account(request)
     state = request.app.state
-    source_urls = _dependency(state, "queue_store", QueueStore).load_normalized_urls()
+    queue_store = _dependency(state, "queue_store", QueueStore)
+    active_urls = queue_store.load_normalized_urls()
+    paused_urls = queue_store.load_paused_urls()
     resolver = getattr(state, "source_name_resolver", None)
     names = {}
     if resolver is not None:
-        resolver.request(source_urls)
+        resolver.request(active_urls + paused_urls)
         names = resolver.read_names()
     return JSONResponse(
         {
@@ -365,11 +370,79 @@ def list_queue(request: Request) -> JSONResponse:
                     "author": names[url].author if url in names else None,
                     "kind": str(source_kind(url)),
                     "feed": _feed_value(url),
+                    "paused": paused,
                 }
-                for url in source_urls
+                for urls, paused in ((active_urls, False), (paused_urls, True))
+                for url in urls
             ]
         }
     )
+
+
+class SourceUrlRequest(BaseModel):
+    """Body of a ``POST /api/pause`` or ``POST /api/resume`` call.
+
+    Attributes
+    ----------
+    url:
+        Source URL as ``GET /api/queue`` lists it, or any other spelling of it.
+    """
+
+    url: str = Field(min_length=1, max_length=MAX_URL_LENGTH)
+
+
+def _set_paused_response(
+    request: Request, payload: SourceUrlRequest, *, pause: bool
+) -> JSONResponse:
+    """Pause or resume one source and describe the result as JSON."""
+    _require_account(request)
+    state = request.app.state
+    changed = set_source_paused(
+        payload.url,
+        pause=pause,
+        queue_store=_dependency(state, "queue_store", QueueStore),
+        activity_store=_dependency(state, "activity_store", ActivityLogStore),
+    )
+    if not changed:
+        expected = "active" if pause else "paused"
+        return JSONResponse(
+            {"changed": False, "message": f"No {expected} source has that URL."},
+            status_code=404,
+        )
+    return JSONResponse(
+        {
+            "changed": True,
+            "message": "Paused. Runs skip it until it is resumed."
+            if pause
+            else "Resumed. The next run checks it again.",
+        }
+    )
+
+
+@router.post("/pause")
+def pause_source(request: Request, payload: SourceUrlRequest) -> JSONResponse:
+    """Stop downloading one source without deleting it, like **Pause**.
+
+    Returns
+    -------
+    JSONResponse
+        200 ``{"changed": true, "message"}``, or 404 when no active source has
+        that URL.
+    """
+    return _set_paused_response(request, payload, pause=True)
+
+
+@router.post("/resume")
+def resume_source(request: Request, payload: SourceUrlRequest) -> JSONResponse:
+    """Put one paused source back into the runs, like **Resume**.
+
+    Returns
+    -------
+    JSONResponse
+        200 ``{"changed": true, "message"}``, or 404 when no paused source has
+        that URL.
+    """
+    return _set_paused_response(request, payload, pause=False)
 
 
 def _feed_value(url: str) -> str | None:

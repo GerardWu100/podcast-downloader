@@ -195,7 +195,8 @@ locking so the web UI never reads a partial archive.
 
 The state stores own these rules:
 
-- `QueueStore`: reads, appends, and removes `urls.txt`.
+- `QueueStore`: reads, appends, removes, pauses, and resumes `urls.txt`
+  entries. A paused entry is a `# paused: <URL>` comment line.
 - `ArchiveStore`: reads and writes `downloaded_urls.txt` and owns the download claim lock.
 - `BypassStore`: owns one-use age-check exceptions.
 - `ActivityLogStore`: appends to and reads the tail of `activity.log`.

@@ -16,6 +16,9 @@
 - 2026-12-12: Rumble channels needed their own listing, so cross-site source rules live in `media/sources.py` (kind, videos-or-lives feed, display name), Rumble listing in `media/rumble.py`, and both sites share `filter_channel_entries`. Still no provider class: two sites do not need one.
 - 2026-12-12: A channel's feed comes from its URL tab (videos by default; `/streams` or `/livestreams` for lives); "both" is two queue lines sharing one folder. Chosen over a per-source setting because it needs no new state file and the extension already sends the tab URL.
 
+- 2026-12-14: A paused source is a `# paused: <URL>` line in `urls.txt`, not a new state file: the downloader already skips comments, so no run path needs a pause check, and the line keeps its place for resume. Chosen a Pause button and a Paused list over drag-and-drop, which is poor on phones. Retention still covers paused channels; adding a paused URL does not resume it.
+- 2026-12-14: Commit to this repo only as GerardWu100. Some machines have another GitHub account as their global git identity, so set a repo-local `user.name`/`user.email` on each fresh clone and check `git config user.email` before the first commit.
+
 ## Assumptions
 
 - 2026-10-31: The default `web_embedded` YouTube player client still returns stream URLs that need no GVS PO token. Check with a live download when `HTTP Error 403` appears after metadata succeeds.

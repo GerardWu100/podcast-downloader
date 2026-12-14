@@ -1316,14 +1316,19 @@ class PodcastDownloadService:
         # downloads nothing leaves no trace at all.
         source_word = "source" if len(urls) == 1 else "sources"
         self._record_activity(f"Run started: {len(urls)} {source_word} in the queue")
+        # Paused channels download nothing, but their old episodes still
+        # expire, so pausing a source never leaves stale files in the library.
+        retention_dirs = self._retention_channel_output_dirs(
+            urls + self.queue_store.load_paused_urls()
+        )
         if not urls:
             self.logger.info("No URLs to process.")
+            self._run_retention_cleanup(retention_dirs)
             self._record_activity("Run finished: 0 successful, 0 failed")
             return 0, 0
 
         self.downloads_dir.mkdir(parents=True, exist_ok=True)
         self.intermediate_dir.mkdir(parents=True, exist_ok=True)
-        retention_dirs = self._retention_channel_output_dirs(urls)
         # Free space from expired channel files before new downloads arrive.
         self._run_retention_cleanup(retention_dirs)
 

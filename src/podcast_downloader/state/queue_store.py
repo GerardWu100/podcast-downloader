@@ -8,6 +8,26 @@ from pathlib import Path
 
 from .file_locks import locked_line_file, locked_text_file
 
+# A paused source stays in ``urls.txt`` as a comment with this prefix. The
+# downloader already skips comment lines, so a paused source is never run, and
+# the line keeps its place so resuming puts it back where it was.
+PAUSED_PREFIX = "# paused: "
+
+
+def paused_line_url(stripped_line: str) -> str | None:
+    """Return the URL of a paused-source line, or ``None`` for any other line.
+
+    Parameters
+    ----------
+    stripped_line:
+        One queue line without surrounding whitespace.
+    """
+    marker = PAUSED_PREFIX.strip()
+    if not stripped_line.lower().startswith(marker):
+        return None
+    url = stripped_line[len(marker) :].strip()
+    return url or None
+
 
 class QueueStore:
     """Read and edit the saved ``urls.txt`` queue under file locks.
@@ -120,47 +140,119 @@ class QueueStore:
             self.logger.warning("Could not read queue URLs: %s", exc)
             return []
 
-    def remove_url(self, url: str) -> bool:
-        """Remove one normalized URL from the queue."""
+    def load_paused_urls(self) -> list[str]:
+        """Return normalized paused sources in file order for UI rendering."""
+        from ..media.urls import is_supported_media_url
+        from ..media.youtube import normalize_youtube_url
+
+        if not self.urls_file.exists():
+            return []
+
+        paused_urls: list[str] = []
+        for _line_num, stripped in self._read_locked_lines(fcntl.LOCK_SH):
+            url = paused_line_url(stripped)
+            if url and is_supported_media_url(url):
+                paused_urls.append(normalize_youtube_url(url))
+        return paused_urls
+
+    def _rewrite_matching_line(
+        self, url: str, *, paused: bool, replacement: str | None
+    ) -> bool:
+        """Replace or drop every queue line for one source in one state.
+
+        Parameters
+        ----------
+        url:
+            Source URL in any accepted spelling; lines are matched after
+            normalization.
+        paused:
+            True to match paused-source lines, false to match active lines.
+        replacement:
+            Text written in place of each matching line, or ``None`` to delete
+            it. Other lines, comments, and blank lines are kept as they are.
+
+        Returns
+        -------
+        bool
+            True when at least one line matched and the file was rewritten.
+        """
         from ..media.youtube import normalize_youtube_url
 
         if not self.urls_file.exists():
             return False
 
         normalized_target = normalize_youtube_url(url.strip())
-
-        try:
-            with locked_text_file(self.urls_file, "r+", fcntl.LOCK_EX) as file_handle:
-                lines = file_handle.readlines()
-                new_lines: list[str] = []
-                removed = False
-
-                for line in lines:
-                    stripped = line.strip()
-                    if not stripped or stripped.startswith("#"):
-                        new_lines.append(line)
-                        continue
-
-                    normalized_line = normalize_youtube_url(stripped)
-                    if normalized_line == normalized_target:
-                        removed = True
-                        continue
-
+        with locked_text_file(self.urls_file, "r+", fcntl.LOCK_EX) as file_handle:
+            new_lines: list[str] = []
+            matched = False
+            for line in file_handle.readlines():
+                stripped = line.strip()
+                line_url = (
+                    paused_line_url(stripped)
+                    if paused
+                    else (None if stripped.startswith("#") else stripped or None)
+                )
+                if (
+                    line_url is None
+                    or normalize_youtube_url(line_url) != normalized_target
+                ):
                     new_lines.append(line)
+                    continue
+                # Only the first match is kept; a repeated line would be a
+                # duplicate source.
+                if replacement is not None and not matched:
+                    new_lines.append(f"{replacement}\n")
+                matched = True
 
-                if removed:
-                    file_handle.seek(0)
-                    file_handle.writelines(new_lines)
-                    file_handle.truncate()
-                    self.logger.debug(
-                        "Removed monitored URL from queue: %s",
-                        normalized_target,
-                    )
+            if matched:
+                file_handle.seek(0)
+                file_handle.writelines(new_lines)
+                file_handle.truncate()
+            return matched
 
-                return removed
+    def remove_url(self, url: str) -> bool:
+        """Remove one source from the queue, whether it is active or paused."""
+        try:
+            removed_active = self._rewrite_matching_line(
+                url, paused=False, replacement=None
+            )
+            removed_paused = self._rewrite_matching_line(
+                url, paused=True, replacement=None
+            )
         except Exception as exc:  # pragma: no cover - logging error path
             self.logger.warning("Could not remove monitored URL from queue: %s", exc)
             return False
+        if removed_active or removed_paused:
+            self.logger.debug("Removed monitored URL from queue: %s", url.strip())
+        return removed_active or removed_paused
+
+    def pause_url(self, url: str) -> bool:
+        """Turn one active source into a paused line in the same place.
+
+        Returns
+        -------
+        bool
+            True when an active line for the source was found and paused.
+        """
+        from ..media.youtube import normalize_youtube_url
+
+        normalized = normalize_youtube_url(url.strip())
+        return self._rewrite_matching_line(
+            url, paused=False, replacement=f"{PAUSED_PREFIX}{normalized}"
+        )
+
+    def resume_url(self, url: str) -> bool:
+        """Turn one paused source back into an active line in the same place.
+
+        Returns
+        -------
+        bool
+            True when a paused line for the source was found and resumed.
+        """
+        from ..media.youtube import normalize_youtube_url
+
+        normalized = normalize_youtube_url(url.strip())
+        return self._rewrite_matching_line(url, paused=True, replacement=normalized)
 
     def append_urls(self, urls: list[str]) -> int:
         """Append normalized valid URLs while skipping duplicates.
@@ -169,7 +261,7 @@ class QueueStore:
         ----------
         urls:
             Candidate URLs. Blank values, unsupported URLs, and existing
-            normalized entries are skipped.
+            normalized entries, active or paused, are skipped.
 
         Returns
         -------
@@ -184,10 +276,11 @@ class QueueStore:
 
         added = 0
         with locked_line_file(self.urls_file, "a+", fcntl.LOCK_EX) as queue_lines:
-            existing = {
-                normalize_youtube_url(entry)
-                for entry in queue_lines.entries(skip_comments=True)
-            }
+            existing: set[str] = set()
+            for entry in queue_lines.entries():
+                entry_url = paused_line_url(entry) if entry.startswith("#") else entry
+                if entry_url:
+                    existing.add(normalize_youtube_url(entry_url))
 
             for raw_url in urls:
                 url = raw_url.strip()

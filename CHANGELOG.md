@@ -4,6 +4,15 @@ One version covers the server, the Docker image, and the browser extension.
 
 ## Unreleased
 
+- Pause a source without deleting it. **Pause** on a queue row moves the
+  source to a **Paused** list under the queue; runs skip it until
+  **Resume** puts it back in the same place and folder. In `urls.txt` a
+  paused source is the line `# paused: <URL>`. Old episodes of a paused
+  channel still expire. Adding a paused URL again reports it as paused
+  instead of resuming it. The API adds `POST /api/pause`, `POST /api/resume`,
+  a `paused` field in `GET /api/queue`, and the `paused_source` outcome for
+  `POST /api/add-url`.
+
 - Rumble channels can be followed like YouTube channels: add
   `rumble.com/c/name` (or `/user/name`). Each run checks the newest
   `channel_count` videos, and retention deletes old episodes the same way.

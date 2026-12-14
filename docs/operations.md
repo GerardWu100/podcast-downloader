@@ -192,6 +192,12 @@ missing entry appears only on a machine that ran the generator before building.
 - Channel and playlist additions stay queued for the scheduled full-queue run. Each run considers only the newest `channel_count` entries from each monitored source.
 - An immediate single-URL run does not inspect the rest of `urls.txt` or expand older channel and playlist entries.
 - Deleting a saved source writes `<URL> URL has been deleted` to `activity.log`.
+- Pausing a source turns its line in `urls.txt` into `# paused: <URL>` in the
+  same place, and writes `<URL> URL has been paused` to `activity.log`. Runs
+  skip it, because it is a comment, but retention still covers a paused
+  channel's folder. Resuming restores the line and writes `URL has been
+  resumed`. To pause by hand, edit the line the same way. Adding a paused URL
+  again reports it as paused and does not resume it.
 - An immediate run never changes the next scheduled time.
 
 ## Knowing when it has stopped working

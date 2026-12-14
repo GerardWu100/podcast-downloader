@@ -10,6 +10,7 @@ from drifting apart.
 
 from __future__ import annotations
 
+import logging
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -20,10 +21,13 @@ from ..media.youtube import (
     is_youtube_url,
     normalize_youtube_url,
 )
+from ..state.activity_store import ActivityLogStore
 from ..state.archive_store import ArchiveStore
 from ..state.bypass_store import BypassStore
 from ..state.queue_store import QueueStore
 from ..trigger import DownloadTrigger
+
+_logger = logging.getLogger("web.queue_actions")
 
 
 class AddUrlOutcome(StrEnum):
@@ -36,6 +40,7 @@ class AddUrlOutcome(StrEnum):
     INVALID = "invalid"
     ALREADY_DOWNLOADED = "downloaded"
     DUPLICATE = "duplicate"
+    PAUSED = "paused_source"
     ADDED = "added"
 
 
@@ -45,7 +50,7 @@ class AddUrlResult(NamedTuple):
     Attributes
     ----------
     outcome:
-        Which of the four end states the submission reached.
+        Which of the end states the submission reached.
     url:
         Normalized URL as it was written to the queue. Empty when the
         submission was rejected as unsupported.
@@ -109,6 +114,11 @@ def add_url_to_queue(
     if normalized in archive_store.load():
         return AddUrlResult(AddUrlOutcome.ALREADY_DOWNLOADED, normalized, False)
 
+    # A paused source stays paused: adding it again does not resume it, so a
+    # click in the browser extension cannot undo a deliberate pause unnoticed.
+    if normalized in queue_store.load_paused_urls():
+        return AddUrlResult(AddUrlOutcome.PAUSED, normalized, False)
+
     if not queue_store.append_urls([normalized]):
         return AddUrlResult(AddUrlOutcome.DUPLICATE, normalized, False)
 
@@ -130,3 +140,48 @@ def add_url_to_queue(
         return AddUrlResult(AddUrlOutcome.ADDED, normalized, True)
 
     return AddUrlResult(AddUrlOutcome.ADDED, normalized, False)
+
+
+def set_source_paused(
+    raw_url: str,
+    *,
+    pause: bool,
+    queue_store: QueueStore,
+    activity_store: ActivityLogStore,
+) -> bool:
+    """Pause or resume one source and record the change in the activity log.
+
+    A paused source keeps its line in ``urls.txt`` and its saved folder name,
+    so resuming it later publishes into the same Audiobookshelf podcast.
+
+    Parameters
+    ----------
+    raw_url:
+        Source URL in any accepted spelling.
+    pause:
+        True to pause an active source, false to resume a paused one.
+    queue_store:
+        Store that owns ``urls.txt``.
+    activity_store:
+        Store that owns the activity log shown on the queue page.
+
+    Returns
+    -------
+    bool
+        True when the source was found in the expected state and changed.
+    """
+    changed = (
+        queue_store.pause_url(raw_url) if pause else queue_store.resume_url(raw_url)
+    )
+    if not changed:
+        return False
+
+    verb = "paused" if pause else "resumed"
+    normalized = normalize_youtube_url(raw_url.strip())
+    try:
+        activity_store.write_event(f"{normalized} URL has been {verb}")
+    except OSError as exc:
+        # The queue change has already succeeded. A logging problem should not
+        # turn that completed action into a misleading error.
+        _logger.warning("Could not record %s source in activity log: %s", verb, exc)
+    return True
