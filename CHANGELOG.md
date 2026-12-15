@@ -4,6 +4,14 @@ One version covers the server, the Docker image, and the browser extension.
 
 ## Unreleased
 
+- Every new episode is normalized to the same loudness, so channels recorded
+  at different levels play at about the same volume. On by default at
+  -16 LUFS, the common podcast level. `normalize_volume = false` in
+  `config.toml` turns it off, and `volume_target_lufs` changes the level.
+  ffmpeg's `loudnorm` filter runs inside the MP3 conversion yt-dlp already
+  does, so there is no extra encoding pass. MP3s already in the library are
+  not changed.
+
 - Pause a source without deleting it. **Pause** on a queue row moves the
   source to a **Paused** list under the queue; runs skip it until
   **Resume** puts it back in the same place and folder. In `urls.txt` a

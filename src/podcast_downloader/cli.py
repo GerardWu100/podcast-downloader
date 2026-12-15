@@ -279,6 +279,8 @@ def main() -> int:
         download_timeout_seconds=config.download_timeout_seconds,
         youtube_player_client=config.youtube_player_client,
         ytdlp_verbose=config.ytdlp_verbose,
+        normalize_volume=config.normalize_volume,
+        volume_target_lufs=config.volume_target_lufs,
         cookie_expiry_warning_days=config.cookie_expiry_warning_days,
         max_download_attempts=config.max_download_attempts,
         notifier=AppriseNotifier(

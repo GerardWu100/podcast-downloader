@@ -18,6 +18,7 @@
 
 - 2026-12-14: A paused source is a `# paused: <URL>` line in `urls.txt`, not a new state file: the downloader already skips comments, so no run path needs a pause check, and the line keeps its place for resume. Chosen a Pause button and a Paused list over drag-and-drop, which is poor on phones. Retention still covers paused channels; adding a paused URL does not resume it.
 - 2026-12-14: Commit to this repo only as GerardWu100. Some machines have another GitHub account as their global git identity, so set a repo-local `user.name`/`user.email` on each fresh clone and check `git config user.email` before the first commit.
+- 2026-12-15: Volume normalization is single-pass `loudnorm` passed to yt-dlp's `ExtractAudio` step through `--postprocessor-args`, not a separate two-pass ffmpeg run after download. It needs no extra encode and never touches the MP3 tags that retention depends on; it lands within about 1 LU of the target (tested -45 and -18 LUFS inputs: both came out at -16.0 and -15.9).
 
 ## Assumptions
 
@@ -25,6 +26,8 @@
 - 2026-10-11: Through Cloudflare Tunnel, the last `X-Forwarded-For` entry equals `CF-Connecting-IP`. Check by logging both headers behind the tunnel.
 
 ## Gotchas
+
+- 2026-12-15: ffmpeg's `loudnorm` resamples to 192 kHz internally, so the normalize arguments also pass `-ar 48000`. If a source is already MP3, yt-dlp's `ExtractAudio` skips conversion and the normalize arguments never run.
 
 - 2026-12-12: yt-dlp's Rumble channel extractor keeps only `/c/<name>` and lists the front page, which mixes videos and lives, so `/livestreams` cannot go through yt-dlp. Each tab page embeds its list as `<rum-videos-grid><script type="application/json">{"items": [...]}`, about 24 per page, with `live`, `livestream_status` (2 = live now, 0 = ended), and `is_short`.
 - 2026-12-12: yt-dlp's `--match-filters` skip exits 0 with "does not pass filter" on stdout and no file, so it must be checked before the exit status and before the Rumble fallback. A YouTube upcoming stream and a Rumble stream with no formats raise an error before the filter runs; the premiere markers and the embed page's `live` code catch those.

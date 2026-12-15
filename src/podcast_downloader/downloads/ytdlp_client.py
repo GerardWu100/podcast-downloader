@@ -10,7 +10,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..config import DEFAULT_DOWNLOAD_TIMEOUT_SECONDS
+from ..config import (
+    DEFAULT_DOWNLOAD_TIMEOUT_SECONDS,
+    DEFAULT_NORMALIZE_VOLUME,
+    DEFAULT_VOLUME_TARGET_LUFS,
+)
 from ..media.live_status import (
     UNFINISHED_STREAM_MATCH_FILTER,
     YTDLP_FILTER_REJECTION_MARKER,
@@ -24,6 +28,21 @@ SPONSORBLOCK_CATEGORIES = "sponsor,selfpromo"
 DEFAULT_YOUTUBE_PLAYER_CLIENT = "web_embedded"
 RUMBLE_IMPERSONATE_TARGET = "chrome"
 YTDLP_OUTPUT_FILENAME_TEMPLATE = "%(channel,uploader)s - %(title)s [%(id)s].%(ext)s"
+# Volume normalization runs ffmpeg's `loudnorm` filter (EBU R128) inside
+# yt-dlp's MP3 conversion, so no extra encode pass is needed. Single-pass
+# loudnorm measures as it goes and lands within about 1 LU of the target.
+# Loudness range (LRA, in LU) the filter allows before it compresses: 11 is the
+# filter's default and leaves normal speech dynamics alone.
+LOUDNORM_LOUDNESS_RANGE_LU = 11
+# Ceiling for true peaks, in dBTP (decibels relative to full scale, measured
+# between samples). -1.5 leaves room so the MP3 encoder cannot clip.
+LOUDNORM_TRUE_PEAK_DBTP = -1.5
+# loudnorm works at 192 kHz internally; this sets the MP3 sample rate back.
+# 48 kHz is YouTube's Opus rate, so most episodes keep their original rate.
+NORMALIZED_SAMPLE_RATE_HZ = 48000
+# yt-dlp sends these ffmpeg arguments to its audio-extraction step only, as
+# output options; SponsorBlock cuts and tagging later copy the stream.
+EXTRACT_AUDIO_FFMPEG_OUTPUT_ARGS_KEY = "ExtractAudio+ffmpeg_o"
 # Info JSON the Rumble fallback writes into the work folder for one attempt.
 RUMBLE_FALLBACK_INFO_FILE_TEMPLATE = ".rumble-fallback-{embed_id}.info.json"
 RUMBLE_FALLBACK_LABEL = "Rumble embed-page fallback"
@@ -280,6 +299,11 @@ class YtDlpClient:
     fetch_page:
         Returns a URL's HTML for the Rumble embed-page fallback. Tests pass a
         fake; the default uses Chrome impersonation through curl-cffi.
+    normalize_volume:
+        When ``True``, convert every episode to ``volume_target_lufs`` so
+        sources play at the same level.
+    volume_target_lufs:
+        Target integrated loudness in LUFS for ``normalize_volume``.
     """
 
     def __init__(
@@ -293,6 +317,8 @@ class YtDlpClient:
         youtube_player_client: str = DEFAULT_YOUTUBE_PLAYER_CLIENT,
         verbose: bool = False,
         fetch_page: FetchPage = fetch_page_impersonating_chrome,
+        normalize_volume: bool = DEFAULT_NORMALIZE_VOLUME,
+        volume_target_lufs: float = DEFAULT_VOLUME_TARGET_LUFS,
     ) -> None:
         self.cookies_file = cookies_file
         self.always_use_cookies = always_use_cookies
@@ -302,6 +328,8 @@ class YtDlpClient:
         self.youtube_player_client = youtube_player_client.strip()
         self.verbose = verbose
         self.fetch_page = fetch_page
+        self.normalize_volume = normalize_volume
+        self.volume_target_lufs = volume_target_lufs
 
     def snapshot_audio(self, work_dir: Path) -> AudioSnapshot:
         """Capture recursive MP3 modification time and size state."""
@@ -331,8 +359,7 @@ class YtDlpClient:
             if before_snapshot.files.get(audio_file) != after_state
         )
 
-    @staticmethod
-    def _audio_options(work_dir: Path, *, verbose: bool) -> list[str]:
+    def _audio_options(self, work_dir: Path, *, verbose: bool) -> list[str]:
         """Return the options every audio download shares."""
         # `--paths` only applies to relative output templates; an absolute
         # `--output` makes yt-dlp ignore it and warn. Setting both the final
@@ -357,6 +384,8 @@ class YtDlpClient:
             "--output",
             YTDLP_OUTPUT_FILENAME_TEMPLATE,
         ]
+        if self.normalize_volume:
+            command.extend(["--postprocessor-args", self._loudnorm_args()])
         if verbose:
             # `-v` adds the extractor trail: which player client answered,
             # which formats came back, and whether a PO token provider was
@@ -364,6 +393,23 @@ class YtDlpClient:
             # values, so it is safe to keep in the log.
             command.append("-v")
         return command
+
+    def _loudnorm_args(self) -> str:
+        """Return the ``--postprocessor-args`` value that normalizes volume.
+
+        Example for the default -16 LUFS target::
+
+            ExtractAudio+ffmpeg_o:-af loudnorm=I=-16:LRA=11:TP=-1.5 -ar 48000
+        """
+        loudnorm_filter = (
+            f"loudnorm=I={self.volume_target_lufs:g}"
+            f":LRA={LOUDNORM_LOUDNESS_RANGE_LU:g}"
+            f":TP={LOUDNORM_TRUE_PEAK_DBTP:g}"
+        )
+        return (
+            f"{EXTRACT_AUDIO_FFMPEG_OUTPUT_ARGS_KEY}:"
+            f"-af {loudnorm_filter} -ar {NORMALIZED_SAMPLE_RATE_HZ}"
+        )
 
     def build_download_command(
         self,

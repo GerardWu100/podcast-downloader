@@ -172,6 +172,54 @@ def test_download_command_pins_youtube_player_client_and_relative_output(
     )
 
 
+def test_every_download_route_normalizes_volume_by_default(tmp_path: Path) -> None:
+    """YouTube, Rumble, and the Rumble fallback should all run ``loudnorm``.
+
+    The filter goes to the audio-extraction step only, so the SponsorBlock cut
+    and tagging steps keep copying the stream instead of encoding it again.
+    """
+    client = YtDlpClient(
+        cookies_file=None,
+        always_use_cookies=False,
+        logger=logging.getLogger("test.ytdlp"),
+    )
+    commands = [
+        client.build_download_command(
+            "https://www.youtube.com/watch?v=abc123", tmp_path, None
+        ),
+        client.build_download_command(
+            "https://rumble.com/v7eg1qc-episode.html", tmp_path, None
+        ),
+        client.build_info_file_command(tmp_path / "info.json", tmp_path),
+    ]
+
+    for command in commands:
+        assert command[command.index("--postprocessor-args") + 1] == (
+            "ExtractAudio+ffmpeg_o:-af loudnorm=I=-16:LRA=11:TP=-1.5 -ar 48000"
+        )
+
+
+def test_volume_normalization_follows_its_settings(tmp_path: Path) -> None:
+    """A custom target should reach the filter; turning it off drops it."""
+    retargeted = YtDlpClient(
+        cookies_file=None,
+        always_use_cookies=False,
+        logger=logging.getLogger("test.ytdlp"),
+        volume_target_lufs=-19.5,
+    ).build_download_command("https://www.youtube.com/watch?v=abc123", tmp_path, None)
+    disabled = YtDlpClient(
+        cookies_file=None,
+        always_use_cookies=False,
+        logger=logging.getLogger("test.ytdlp"),
+        normalize_volume=False,
+    ).build_download_command("https://www.youtube.com/watch?v=abc123", tmp_path, None)
+
+    assert (
+        "loudnorm=I=-19.5:" in retargeted[retargeted.index("--postprocessor-args") + 1]
+    )
+    assert "--postprocessor-args" not in disabled
+
+
 def test_blank_player_client_leaves_the_choice_to_ytdlp(tmp_path: Path) -> None:
     """An empty setting should omit ``--extractor-args`` entirely."""
     client = YtDlpClient(

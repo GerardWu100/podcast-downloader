@@ -78,6 +78,19 @@ cookies_file = "cookies.txt"
 # "" lets yt-dlp choose, which is what causes the 403 today.
 youtube_player_client = "web_embedded"
 
+# Bring every episode to the same loudness while it is converted to MP3
+# (true or false). Channels record at very different levels; with this on, a
+# quiet interview and a loud news show play at about the same volume.
+# Uses ffmpeg's loudnorm filter during the conversion yt-dlp already does, so
+# it adds no extra encoding pass. Files already downloaded are not changed.
+normalize_volume = true
+
+# Target loudness in LUFS (Loudness Units relative to Full Scale) when
+# normalize_volume is true. A number from -70 to -5; closer to 0 is louder.
+# -16 is the common podcast level (Apple Podcasts); -14 matches Spotify;
+# -19 is common for mono speech.
+volume_target_lufs = -16
+
 # Run every yt-dlp attempt with -v (true or false).
 # Retry attempts are always verbose, so a download that actually breaks already
 # logs its full detail without this. Turn it on only to inspect a run that

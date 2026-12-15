@@ -52,6 +52,16 @@ DEFAULT_SCHEDULED_RUN_HOUR = 6
 # point at a YouTube block or a network problem do not count.
 DEFAULT_MAX_DOWNLOAD_ATTEMPTS = 2
 DEFAULT_SCHEDULED_RUN_INTERVAL_DAYS = 2
+# Bring every episode to one loudness while it is converted to MP3, so
+# channels recorded quietly and channels mastered loud play at the same level.
+DEFAULT_NORMALIZE_VOLUME = True
+# Target integrated loudness in LUFS (Loudness Units relative to Full Scale,
+# the EBU R128 / ITU-R BS.1770 measure). -16 LUFS is the level Apple Podcasts
+# and most podcast hosts recommend for stereo speech. ffmpeg's `loudnorm`
+# filter accepts -70 to -5.
+DEFAULT_VOLUME_TARGET_LUFS = -16.0
+MINIMUM_VOLUME_TARGET_LUFS = -70.0
+MAXIMUM_VOLUME_TARGET_LUFS = -5.0
 FIRST_HOUR_OF_DAY = 0
 LAST_HOUR_OF_DAY = 23
 
@@ -84,6 +94,8 @@ class PodcastConfig:
     scheduled_run_interval_days: int = DEFAULT_SCHEDULED_RUN_INTERVAL_DAYS
     cookie_expiry_warning_days: int = DEFAULT_COOKIE_EXPIRY_WARNING_DAYS
     max_download_attempts: int = DEFAULT_MAX_DOWNLOAD_ATTEMPTS
+    normalize_volume: bool = DEFAULT_NORMALIZE_VOLUME
+    volume_target_lufs: float = DEFAULT_VOLUME_TARGET_LUFS
 
 
 # Every key config.toml may contain. Anything else is a typo, and a typo that
@@ -108,6 +120,8 @@ KNOWN_SETTINGS = frozenset(
         "cookies_file",
         "youtube_player_client",
         "ytdlp_verbose",
+        "normalize_volume",
+        "volume_target_lufs",
         "always_use_cookies",
         "trust_x_forwarded_for",
     }
@@ -222,6 +236,15 @@ def _require_minimum_float(value: float, key: str, minimum: float) -> float:
     if value < minimum:
         minimum_text = str(int(minimum)) if minimum.is_integer() else str(minimum)
         raise ConfigError(f"{key} must be at least {minimum_text}")
+    return value
+
+
+def _require_float_in_range(
+    value: float, key: str, minimum: float, maximum: float
+) -> float:
+    """Validate that a number setting sits inside its accepted range."""
+    if not math.isfinite(value) or not minimum <= value <= maximum:
+        raise ConfigError(f"{key} must be between {minimum:g} and {maximum:g}")
     return value
 
 
@@ -365,6 +388,15 @@ def load_config(config_path: Path, project_root: Path) -> PodcastConfig:
             _get_int(settings, "max_download_attempts", DEFAULT_MAX_DOWNLOAD_ATTEMPTS),
             "max_download_attempts",
             1,
+        ),
+        normalize_volume=_get_bool(
+            settings, "normalize_volume", DEFAULT_NORMALIZE_VOLUME
+        ),
+        volume_target_lufs=_require_float_in_range(
+            _get_float(settings, "volume_target_lufs", DEFAULT_VOLUME_TARGET_LUFS),
+            "volume_target_lufs",
+            MINIMUM_VOLUME_TARGET_LUFS,
+            MAXIMUM_VOLUME_TARGET_LUFS,
         ),
     )
 

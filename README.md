@@ -24,6 +24,9 @@ flowchart LR
 - **Sponsor-free audio.** New videos wait a day so SponsorBlock users can mark
   the sponsor reads, then the audio is cut without them. No yt-dlp flags to
   learn.
+- **Even volume.** Every episode is brought to the same podcast loudness
+  (-16 LUFS), so a quietly recorded channel and a loud one play at the same
+  level. Turn it off or change the level in `config.toml`.
 - **Made for Audiobookshelf.** One MP3 folder per channel or playlist, with
   title, date, and chapter tags, written atomically so Audiobookshelf never
   sees a half-finished file.

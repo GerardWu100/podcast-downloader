@@ -47,6 +47,8 @@ def write_config(config_file: Path, body: str) -> None:
             "0",
             "scheduled_run_interval_days must be at least 1",
         ),
+        ("volume_target_lufs", "-4", "volume_target_lufs must be between -70 and -5"),
+        ("volume_target_lufs", "-71", "volume_target_lufs must be between -70 and -5"),
     ],
 )
 def test_load_config_rejects_out_of_range_numeric_values(
@@ -141,6 +143,30 @@ def test_load_config_defaults_retention_to_thirty_days(tmp_path: Path) -> None:
     config = load_config(config_file, tmp_path)
 
     assert config.retention_days == 30
+
+
+def test_volume_normalization_defaults_on_at_podcast_loudness(tmp_path: Path) -> None:
+    """Every episode should be normalized to -16 LUFS unless turned off."""
+    config_file = tmp_path / "config.toml"
+    write_config(config_file, "channel_count = 1")
+
+    config = load_config(config_file, tmp_path)
+
+    assert config.normalize_volume is True
+    assert config.volume_target_lufs == -16.0
+
+
+def test_volume_normalization_can_be_turned_off_and_retargeted(
+    tmp_path: Path,
+) -> None:
+    """Both volume settings should be read from config.toml."""
+    config_file = tmp_path / "config.toml"
+    write_config(config_file, "normalize_volume = false\nvolume_target_lufs = -19")
+
+    config = load_config(config_file, tmp_path)
+
+    assert config.normalize_volume is False
+    assert config.volume_target_lufs == -19.0
 
 
 def test_load_config_defaults_always_use_cookies_to_true(tmp_path: Path) -> None:

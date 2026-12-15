@@ -19,6 +19,8 @@ from ..config import (
     DEFAULT_COOKIE_EXPIRY_WARNING_DAYS,
     DEFAULT_DOWNLOAD_TIMEOUT_SECONDS,
     DEFAULT_MAX_DOWNLOAD_ATTEMPTS,
+    DEFAULT_NORMALIZE_VOLUME,
+    DEFAULT_VOLUME_TARGET_LUFS,
     DEFAULT_YOUTUBE_PLAYER_CLIENT,
     DEFAULT_YTDLP_VERBOSE,
 )
@@ -149,6 +151,8 @@ class PodcastDownloadService:
         download_timeout_seconds: int = DEFAULT_DOWNLOAD_TIMEOUT_SECONDS,
         youtube_player_client: str = DEFAULT_YOUTUBE_PLAYER_CLIENT,
         ytdlp_verbose: bool = DEFAULT_YTDLP_VERBOSE,
+        normalize_volume: bool = DEFAULT_NORMALIZE_VOLUME,
+        volume_target_lufs: float = DEFAULT_VOLUME_TARGET_LUFS,
         cookie_expiry_warning_days: int = DEFAULT_COOKIE_EXPIRY_WARNING_DAYS,
         max_download_attempts: int = DEFAULT_MAX_DOWNLOAD_ATTEMPTS,
         notifier: AppriseNotifier | None = None,
@@ -197,6 +201,11 @@ class PodcastDownloadService:
         ytdlp_verbose:
             When true, run every ``yt-dlp`` attempt with ``-v``. Retry attempts
             are verbose either way.
+        normalize_volume:
+            When true, bring every episode to ``volume_target_lufs`` while it
+            is converted to MP3, so sources play at the same level.
+        volume_target_lufs:
+            Target integrated loudness in LUFS for ``normalize_volume``.
         cookie_expiry_warning_days:
             How many days before the YouTube sign-in expires to start warning
             after a run. Zero turns the warning off; an expired file is always
@@ -227,6 +236,8 @@ class PodcastDownloadService:
         self.download_timeout_seconds = download_timeout_seconds
         self.youtube_player_client = youtube_player_client
         self.ytdlp_verbose = ytdlp_verbose
+        self.normalize_volume = normalize_volume
+        self.volume_target_lufs = volume_target_lufs
         self.cookie_expiry_warning_days = cookie_expiry_warning_days
         self.max_download_attempts = max(1, max_download_attempts)
         self.notifier = notifier
@@ -270,6 +281,8 @@ class PodcastDownloadService:
             download_timeout_seconds=self.download_timeout_seconds,
             youtube_player_client=self.youtube_player_client,
             verbose=self.ytdlp_verbose,
+            normalize_volume=self.normalize_volume,
+            volume_target_lufs=self.volume_target_lufs,
         )
 
         if self.cookies_file:

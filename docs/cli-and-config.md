@@ -94,6 +94,8 @@ one `name = value` line per setting, with no section header. Whole numbers and
 | `always_use_cookies` | Try cookies first when `true`, last when `false` | `true` |
 | `youtube_player_client` | YouTube player API passed to `yt-dlp`; `""` lets it choose | `web_embedded` |
 | `ytdlp_verbose` | Add `-v` to every `yt-dlp` attempt | `false` |
+| `normalize_volume` | Bring every new episode to `volume_target_lufs` during the MP3 conversion, so sources play at the same level ([details](#volume-normalization)) | `true` |
+| `volume_target_lufs` | Target loudness in LUFS, `-70` to `-5`; closer to `0` is louder | `-16` |
 | `trust_x_forwarded_for` | Trust client-IP and HTTPS headers from your reverse proxy. Keep `true` behind Cloudflare Tunnel, or every visitor shares one ban record and the session cookie is not marked `Secure`; set `false` when exposed directly ([details](web-ui-security.md#proxy-trust)) | `true` |
 
 ## Environment variables
@@ -160,6 +162,25 @@ setting blank lets `yt-dlp` choose, which currently triggers the 403 error.
 
 If this route closes, the durable fix is a PO Token provider plugin. See the
 [yt-dlp PO Token guide](https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide).
+
+## Volume normalization
+
+Channels publish at very different loudness. With `normalize_volume = true`,
+yt-dlp's MP3 conversion runs ffmpeg's `loudnorm` filter (the EBU R128
+loudness standard), so every episode lands near `volume_target_lufs`:
+
+```text
+--postprocessor-args "ExtractAudio+ffmpeg_o:-af loudnorm=I=-16:LRA=11:TP=-1.5 -ar 48000"
+```
+
+- LUFS means Loudness Units relative to Full Scale. -16 LUFS is the common
+  podcast level; -14 is louder, -19 quieter.
+- The filter runs in the conversion that already happens, so there is no
+  extra encoding pass. The SponsorBlock cut and tagging copy the audio after it.
+- Peaks are kept below -1.5 dBTP (decibels true peak), and the MP3 is written
+  at 48 kHz, YouTube's own audio rate.
+- The filter runs in one pass and lands within about 1 LU of the target. It
+  changes only new downloads; MP3s already in the library keep their volume.
 
 ## Failure logs
 
