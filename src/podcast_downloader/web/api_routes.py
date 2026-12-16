@@ -57,7 +57,12 @@ from ..trigger import DownloadTrigger
 from ..version import APP_VERSION
 from .account_auth import CredentialCheck, check_credentials
 from .auth import client_ip
-from .queue_actions import AddUrlOutcome, add_url_to_queue, set_source_paused
+from .queue_actions import (
+    AddUrlOutcome,
+    PauseOutcome,
+    add_url_to_queue,
+    set_source_paused,
+)
 
 _logger = logging.getLogger("web.api_routes")
 _Dependency = TypeVar("_Dependency")
@@ -397,13 +402,22 @@ def _set_paused_response(
     """Pause or resume one source and describe the result as JSON."""
     _require_account(request)
     state = request.app.state
-    changed = set_source_paused(
+    outcome = set_source_paused(
         payload.url,
         pause=pause,
         queue_store=_dependency(state, "queue_store", QueueStore),
         activity_store=_dependency(state, "activity_store", ActivityLogStore),
     )
-    if not changed:
+    if outcome is PauseOutcome.SINGLE_VIDEO:
+        return JSONResponse(
+            {
+                "changed": False,
+                "message": "Only channels and playlists can be paused. "
+                "Delete a single video instead.",
+            },
+            status_code=400,
+        )
+    if outcome is PauseOutcome.NOT_FOUND:
         expected = "active" if pause else "paused"
         return JSONResponse(
             {"changed": False, "message": f"No {expected} source has that URL."},
@@ -426,8 +440,8 @@ def pause_source(request: Request, payload: SourceUrlRequest) -> JSONResponse:
     Returns
     -------
     JSONResponse
-        200 ``{"changed": true, "message"}``, or 404 when no active source has
-        that URL.
+        200 ``{"changed": true, "message"}``; 400 for a single video, which
+        cannot be paused; or 404 when no active source has that URL.
     """
     return _set_paused_response(request, payload, pause=True)
 

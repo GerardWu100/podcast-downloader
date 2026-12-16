@@ -19,7 +19,14 @@ One version covers the server, the Docker image, and the browser extension.
   channel still expire. Adding a paused URL again reports it as paused
   instead of resuming it. The API adds `POST /api/pause`, `POST /api/resume`,
   a `paused` field in `GET /api/queue`, and the `paused_source` outcome for
-  `POST /api/add-url`.
+  `POST /api/add-url`. Only channels and playlists (including a channel's
+  lives tab) can be paused: a single video leaves the queue once it
+  downloads, so its row has no **Pause** button and `POST /api/pause`
+  answers 400 for it.
+
+- The queue page keeps its scroll position after **Run now**, **Pause**,
+  **Resume**, or **Delete**, instead of jumping back to the top. The result
+  message shows as a floating notice for a few seconds.
 
 - Rumble channels can be followed like YouTube channels: add
   `rumble.com/c/name` (or `/user/name`). Each run checks the newest

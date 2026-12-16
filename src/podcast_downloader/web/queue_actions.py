@@ -44,6 +44,18 @@ class AddUrlOutcome(StrEnum):
     ADDED = "added"
 
 
+class PauseOutcome(StrEnum):
+    """Result of one attempt to pause or resume a source.
+
+    The values double as the ``?msg=`` keys the queue page reads.
+    """
+
+    PAUSED = "paused"
+    RESUMED = "resumed"
+    NOT_FOUND = "notfound"
+    SINGLE_VIDEO = "pause_single_video"
+
+
 class AddUrlResult(NamedTuple):
     """What happened to one submitted URL.
 
@@ -148,8 +160,13 @@ def set_source_paused(
     pause: bool,
     queue_store: QueueStore,
     activity_store: ActivityLogStore,
-) -> bool:
+) -> PauseOutcome:
     """Pause or resume one source and record the change in the activity log.
+
+    Only channels and playlists can be paused: they bring new episodes on
+    every run. A single video leaves the queue once it downloads, so pausing
+    it has no use; delete it instead. Resume accepts any paused line, so a
+    video paused by hand in ``urls.txt`` can still come back.
 
     A paused source keeps its line in ``urls.txt`` and its saved folder name,
     so resuming it later publishes into the same Audiobookshelf podcast.
@@ -167,21 +184,26 @@ def set_source_paused(
 
     Returns
     -------
-    bool
-        True when the source was found in the expected state and changed.
+    PauseOutcome
+        ``PAUSED`` or ``RESUMED`` when the source changed, ``SINGLE_VIDEO``
+        when a pause was asked for one video, and ``NOT_FOUND`` when no source
+        in the expected state has that URL.
     """
+    normalized = normalize_youtube_url(raw_url.strip())
+    if pause and not is_channel_or_playlist(normalized):
+        return PauseOutcome.SINGLE_VIDEO
+
     changed = (
         queue_store.pause_url(raw_url) if pause else queue_store.resume_url(raw_url)
     )
     if not changed:
-        return False
+        return PauseOutcome.NOT_FOUND
 
-    verb = "paused" if pause else "resumed"
-    normalized = normalize_youtube_url(raw_url.strip())
+    outcome = PauseOutcome.PAUSED if pause else PauseOutcome.RESUMED
     try:
-        activity_store.write_event(f"{normalized} URL has been {verb}")
+        activity_store.write_event(f"{normalized} URL has been {outcome}")
     except OSError as exc:
         # The queue change has already succeeded. A logging problem should not
         # turn that completed action into a misleading error.
-        _logger.warning("Could not record %s source in activity log: %s", verb, exc)
-    return True
+        _logger.warning("Could not record %s source in activity log: %s", outcome, exc)
+    return outcome

@@ -9,6 +9,8 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from podcast_downloader.downloads.service import PodcastDownloadService
 from podcast_downloader.state.activity_store import ActivityLogStore
 from podcast_downloader.state.archive_store import ArchiveStore
@@ -149,7 +151,9 @@ def test_pause_and_resume_buttons_change_the_queue_and_log_it(tmp_path: Path) ->
 
     page = routes.queue_page(request, msg="paused").body.decode("utf-8")
     active_part, paused_part = page.split('class="card-label" style="margin:0">Paused')
-    assert 'action="/pause-url"' in active_part
+    # The only active row left is a single video, which gets no Pause button.
+    assert 'action="/pause-url"' not in active_part
+    assert 'action="/run-source"' in active_part
     assert 'action="/resume-url"' in paused_part
     assert CHANNEL_URL in paused_part
     assert CHANNEL_URL not in active_part.split("Sources", 1)[1]
@@ -164,6 +168,64 @@ def test_pause_and_resume_buttons_change_the_queue_and_log_it(tmp_path: Path) ->
 
     stale = routes.resume_url_form(request, url=CHANNEL_URL, csrf_token="pause-csrf")
     assert stale.headers["location"] == "/?msg=notfound"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        CHANNEL_URL,
+        "https://www.youtube.com/@examplechannel/streams",
+        "https://www.youtube.com/playlist?list=PL1234567890abcdef",
+        "https://rumble.com/c/ExampleChannel",
+        "https://rumble.com/c/ExampleChannel/livestreams",
+    ],
+)
+def test_channels_and_playlists_get_a_pause_button(tmp_path: Path, url: str) -> None:
+    store = _queue(tmp_path, url)
+    _, request = _signed_in_app(tmp_path, store)
+
+    page = routes.queue_page(request).body.decode("utf-8")
+    assert 'action="/pause-url"' in page
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        VIDEO_URL,
+        "https://www.youtube.com/live/dQw4w9WgXcQ",
+        "https://rumble.com/v6abcde-example.html",
+    ],
+)
+def test_a_single_video_has_no_pause_button_and_cannot_be_paused(
+    tmp_path: Path, url: str
+) -> None:
+    """A single video leaves the queue once it downloads, so pausing has no use."""
+    store = _queue(tmp_path, url)
+    _, request = _signed_in_app(tmp_path, store)
+
+    page = routes.queue_page(request).body.decode("utf-8")
+    assert 'action="/pause-url"' not in page
+    assert 'action="/run-source"' in page
+    assert 'action="/remove-url"' in page
+
+    refused = routes.pause_url_form(request, url=url, csrf_token="pause-csrf")
+    assert refused.headers["location"] == "/?msg=pause_single_video"
+    assert store.load_paused_urls() == []
+
+    api_refused = api_routes.pause_source(
+        _api_request(tmp_path, store), SourceUrlRequest(url=url)
+    )
+    assert api_refused.status_code == 400
+    assert store.load_paused_urls() == []
+
+
+def test_a_video_paused_by_hand_can_still_be_resumed(tmp_path: Path) -> None:
+    store = _queue(tmp_path, f"# paused: {VIDEO_URL}")
+    _, request = _signed_in_app(tmp_path, store)
+
+    resumed = routes.resume_url_form(request, url=VIDEO_URL, csrf_token="pause-csrf")
+    assert resumed.headers["location"] == "/?msg=resumed"
+    assert store.read_urls() == [VIDEO_URL]
 
 
 def _api_request(tmp_path: Path, store: QueueStore) -> SimpleNamespace:

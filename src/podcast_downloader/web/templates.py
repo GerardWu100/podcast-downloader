@@ -366,6 +366,54 @@ themeButton.addEventListener('click', () => {
 """
 
 
+# Keep the reader's place on the queue page. Every button on it posts a form,
+# and the server answers with a redirect to ``/``, which a browser shows from
+# the top. The script saves the scroll position just before a form is sent and
+# returns to it after the redirect. The status message sits at the top of the
+# page, so after a restore it is shown as a floating notice for a few seconds.
+# A position older than SCROLL_RESTORE_MAX_AGE_MS is ignored, so a later visit
+# opens at the top as usual. Interpolating this constant into an f-string
+# inserts its braces verbatim, so they are not doubled here.
+QUEUE_SCROLL_SCRIPT = """
+const SCROLL_KEY = 'podcast-queue-scroll';
+const SCROLL_RESTORE_MAX_AGE_MS = 15000;
+const MESSAGE_FLOAT_MS = 5000;
+
+document.querySelectorAll('form[method="post"]').forEach(form => {
+  form.addEventListener('submit', () => {
+    sessionStorage.setItem(
+      SCROLL_KEY, JSON.stringify({ y: window.scrollY, at: Date.now() }));
+  });
+});
+
+(() => {
+  const raw = sessionStorage.getItem(SCROLL_KEY);
+  sessionStorage.removeItem(SCROLL_KEY);
+  if (!raw) return;
+  let saved;
+  try { saved = JSON.parse(raw); } catch (_) { return; }
+  if (!saved || Date.now() - saved.at > SCROLL_RESTORE_MAX_AGE_MS) return;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.scrollTo(0, saved.y);
+
+  const message = document.querySelector('.card .msg-ok, .card .msg-warn, .card .msg-err');
+  if (!message || message.getBoundingClientRect().bottom > 0) return;
+  message.classList.add('msg-float');
+  setTimeout(() => message.remove(), MESSAGE_FLOAT_MS);
+})();
+"""
+
+# Floating copy of the status message, used after the scroll position is
+# restored. Interpolating this constant into an f-string inserts its braces
+# verbatim, so they are not doubled here.
+QUEUE_SCROLL_STYLES = """
+.msg-float {
+  position:fixed; left:50%; bottom:20px; transform:translateX(-50%);
+  z-index:20; max-width:min(560px, calc(100vw - 32px));
+  box-shadow:0 6px 24px rgba(0,0,0,.18);
+}
+"""
+
 # Extra styles for the activity panel: day headings, run dividers, and the
 # filter row. Interpolating this constant into an f-string inserts its braces
 # verbatim, so they are not doubled here.
@@ -1362,6 +1410,7 @@ def render_queue_page(
     {BASE_STYLES}
     {APP_LAYOUT_STYLES}
     {LOG_PANEL_STYLES}
+    {QUEUE_SCROLL_STYLES}
     .card-row {{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }}
     .badge {{
       background:var(--accent-soft); color:var(--accent); border:1px solid var(--accent-border);
@@ -1509,6 +1558,7 @@ def render_queue_page(
     {THEME_SCRIPT}
     const ACTIVITY_STORE_EMPTY_MESSAGES = {EMPTY_LOG_MESSAGES_JSON};
     {ACTIVITY_LOG_SCRIPT}
+    {QUEUE_SCROLL_SCRIPT}
       </script>
     </body>
     </html>

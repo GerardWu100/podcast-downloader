@@ -137,7 +137,8 @@ lists what changed.
 3. **Listen.** In Audiobookshelf, add a podcast library that points at the MP3
    folder. Each channel becomes its own podcast.
 
-To stop a source for a while without losing it, select **Pause** on its row.
+To stop a channel or playlist for a while without losing it, select **Pause**
+on its row. A single video has no **Pause** button; delete it instead.
 It moves to a **Paused** list under the queue, and runs skip it. **Resume**
 puts it back in the same place and the same folder. Old episodes of a paused
 channel still expire after the retention period.

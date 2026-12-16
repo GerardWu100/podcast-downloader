@@ -40,7 +40,7 @@ from ..cookie_file import (
 from ..credentials import CREDENTIALS_FILENAME, load_ui_accounts, login_is_required
 from ..human_time import format_clock_time, format_time_ago, format_time_until
 from ..log_timezone import local_now
-from ..media.sources import SourceName
+from ..media.sources import SourceName, is_channel_or_playlist
 from ..media.urls import is_supported_media_url
 from ..media.youtube import normalize_youtube_url
 from ..notifications.apprise_client import (
@@ -72,7 +72,7 @@ from .account_auth import (
     is_banned,
 )
 from .auth import client_ip, request_is_secure, security_headers
-from .queue_actions import add_url_to_queue, set_source_paused
+from .queue_actions import PauseOutcome, add_url_to_queue, set_source_paused
 from .source_names import fallback_source_label, source_kind_label
 from .templates import (
     render_help_page,
@@ -806,6 +806,10 @@ _MSG_DISPLAY: dict[str, tuple[str, str]] = {
         "Source paused. It stays in the Paused list until you resume it.",
     ),
     "resumed": ("msg-ok", "Source resumed. The next run checks it again."),
+    "pause_single_video": (
+        "msg-warn",
+        "Only channels and playlists can be paused. Delete a single video instead.",
+    ),
     "paused_source": (
         "msg-warn",
         "This source is already in the queue, paused. Resume it in the Paused list.",
@@ -888,6 +892,20 @@ def _source_row_html(
     )
 
 
+def _active_row_actions(url: str) -> tuple[tuple[str, str, str], ...]:
+    """Return the buttons for one active source row.
+
+    Only a channel or playlist gets **Pause**: it brings new episodes on every
+    run. A single video leaves the queue once it downloads.
+    """
+    run = ("/run-source", "btn-run-source", "Run now")
+    pause = ("/pause-url", "btn-pause", "Pause")
+    delete = ("/remove-url", "btn-remove", "Delete")
+    if is_channel_or_playlist(url):
+        return (run, pause, delete)
+    return (run, delete)
+
+
 @router.get("/", response_class=HTMLResponse)
 def queue_page(request: Request, msg: str = "") -> HTMLResponse:
     """Render the authenticated queue, controls, and activity status.
@@ -950,11 +968,7 @@ def queue_page(request: Request, msg: str = "") -> HTMLResponse:
                 url,
                 source_names.get(url),
                 safe_token,
-                actions=(
-                    ("/run-source", "btn-run-source", "Run now"),
-                    ("/pause-url", "btn-pause", "Pause"),
-                    ("/remove-url", "btn-remove", "Delete"),
-                ),
+                actions=_active_row_actions(url),
             )
             for url in queue_urls
         )
@@ -1530,17 +1544,13 @@ def _pause_or_resume(
     if not is_supported_media_url(url):
         return RedirectResponse(url="/?msg=invalid", status_code=303)
 
-    changed = set_source_paused(
+    outcome: PauseOutcome = set_source_paused(
         url,
         pause=pause,
         queue_store=_queue_store(request),
         activity_store=_activity_store(request),
     )
-    if not changed:
-        return RedirectResponse(url="/?msg=notfound", status_code=303)
-    return RedirectResponse(
-        url=f"/?msg={'paused' if pause else 'resumed'}", status_code=303
-    )
+    return RedirectResponse(url=f"/?msg={outcome}", status_code=303)
 
 
 @router.post("/pause-url")

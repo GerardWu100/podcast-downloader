@@ -19,6 +19,9 @@
 - 2026-12-14: A paused source is a `# paused: <URL>` line in `urls.txt`, not a new state file: the downloader already skips comments, so no run path needs a pause check, and the line keeps its place for resume. Chosen a Pause button and a Paused list over drag-and-drop, which is poor on phones. Retention still covers paused channels; adding a paused URL does not resume it.
 - 2026-12-14: Commit to this repo only as GerardWu100. Some machines have another GitHub account as their global git identity, so set a repo-local `user.name`/`user.email` on each fresh clone and check `git config user.email` before the first commit.
 - 2026-12-15: Volume normalization is single-pass `loudnorm` passed to yt-dlp's `ExtractAudio` step through `--postprocessor-args`, not a separate two-pass ffmpeg run after download. It needs no extra encode and never touches the MP3 tags that retention depends on; it lands within about 1 LU of the target (tested -45 and -18 LUFS inputs: both came out at -16.0 and -15.9).
+- 2026-12-15: Only channels and playlists can be paused (UI hides the button, `set_source_paused` refuses a video). Resume still accepts any paused line, so a video paused by hand can come back.
+- 2026-12-15: The queue page keeps its place with a small `sessionStorage` script around the existing post-redirect-get forms, not by turning the forms into `fetch` calls; the forms still work without JavaScript.
+- 2026-12-15: Declined making Bitwarden fill the extension's settings page. Browsers block one extension's scripts from another extension's pages, so no change to that page can fix it. The workaround (a server sign-in page read by a content script, plus the `scripting` permission) worked in design but the owner judged it not worth the extra surface; copy and paste from the Bitwarden pop-up instead.
 
 ## Assumptions
 

@@ -230,7 +230,7 @@ curl -X POST "$BASE/api/run"               # 202 started, 409 already running
 
 curl -X POST "$BASE/api/pause" \
   -H "Content-Type: application/json" \
-  -d '{"url": "https://www.youtube.com/@example"}'   # 200 paused, 404 no active source
+  -d '{"url": "https://www.youtube.com/@example"}'   # 200 paused, 400 single video, 404 no active source
 curl -X POST "$BASE/api/resume" \
   -H "Content-Type: application/json" \
   -d '{"url": "https://www.youtube.com/@example"}'   # 200 resumed, 404 no paused source

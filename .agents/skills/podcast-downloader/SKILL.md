@@ -104,6 +104,7 @@ A brand-new server also answers 503 until its first run finishes.
 running.
 
 **`/api/pause`** and **`/api/resume`** answer 200 when the source changed,
+400 when asked to pause a single video (only channels and playlists pause),
 and 404 when no active (for pause) or paused (for resume) source has that URL.
 Use the `url` that `/api/queue` lists.
 
